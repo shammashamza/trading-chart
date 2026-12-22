@@ -336,6 +336,38 @@ button,select,input{min-height:40px}
  /* landscape phone: chart gets the width, watchlist stays one tap away */
  body.view-chart #chartArea{display:flex}
 }
+/* ---- alert logic upgrade (video flow) ---- */
+#plusBtn{position:absolute;z-index:7;width:30px;height:30px;border:none;border-radius:7px;background:#131722;color:#fff;font-size:21px;font-weight:600;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;touch-action:none}
+#plusBtn:active{transform:scale(.94)}
+#alertLayer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.alertline{position:absolute;left:0;right:0;height:28px;margin-top:-14px;pointer-events:none}
+.alertline:before{content:"";position:absolute;left:0;right:72px;top:50%;border-top:1.5px dashed #434651}
+.alertline.paused{opacity:.45}
+.alertline .alchip{position:absolute;left:16%;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:7px;max-width:52%;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:4px 6px 4px 10px;font-size:13px;font-weight:500;white-space:nowrap;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.alertline .alchip .altxt{overflow:hidden;text-overflow:ellipsis}
+.alertline .altrash{border:none;background:transparent;color:var(--muted);font-size:15px;padding:2px 4px;cursor:pointer;flex:0 0 auto}
+.alertline .alhandle{position:absolute;right:82px;top:50%;transform:translateY(-50%);width:13px;height:13px;border-radius:50%;background:var(--panel);border:2.5px solid #2962ff;pointer-events:auto;cursor:grab;touch-action:none}
+.alertline .alscale{position:absolute;right:0;top:50%;transform:translateY(-50%);width:70px;background:#131722;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:3px 0;border-radius:4px;font-variant-numeric:tabular-nums;pointer-events:auto;cursor:grab;touch-action:none}
+.sheet.darkmenu{background:#1c1e24;color:#fff}
+.sheet.darkmenu .ctxrow{color:#f0f3fa;border-bottom-color:#2a2e39}
+.sheet.darkmenu .grab{background:#434651}
+#alertDlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}
+#alertDlg .dlg{background:#1c1e24;color:#fff;border-radius:18px;padding:22px;width:380px;max-width:100%;box-shadow:0 12px 44px rgba(0,0,0,.45)}
+#alertDlg h3{font-size:21px;font-weight:700;margin:0 34px 12px 0}
+#alertDlg p{font-size:16px;line-height:1.45;color:#d1d4dc;margin:0 0 20px}
+#alertDlg .dlgdel{width:100%;border:none;border-radius:12px;background:#f23645;color:#fff;font-size:17px;font-weight:600;padding:15px;cursor:pointer}
+#alertDlg .dlgcancel{width:100%;border:1px solid #434651;border-radius:12px;background:transparent;color:#fff;font-size:17px;font-weight:600;padding:15px;margin-top:10px;cursor:pointer}
+#alertDlg .dlgx{float:right;border:none;background:transparent;color:#fff;font-size:20px;cursor:pointer;padding:2px 6px}
+#alertPop{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-16px);z-index:70;width:400px;max-width:calc(100vw - 24px);background:#1c1e24;color:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 16px 48px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+#alertPop.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#alertPop .ap-sym{font-size:14px;font-weight:700;letter-spacing:.6px;color:#f5a623;text-transform:uppercase}
+#alertPop .ap-title{font-size:21px;font-weight:700;margin:2px 0 6px}
+#alertPop .ap-price{font-size:38px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.1}
+#alertPop .ap-meta{font-size:14.5px;color:#d1d4dc;line-height:1.55;margin:6px 0 14px;font-variant-numeric:tabular-nums}
+#alertPop .ap-btns{display:flex;gap:10px}
+#alertPop .ap-dismiss{flex:1;border:none;border-radius:12px;background:#2962ff;color:#fff;font-size:16px;font-weight:700;padding:13px;cursor:pointer}
+#alertPop .ap-snooze{flex:1;border:1px solid #434651;border-radius:12px;background:transparent;color:#fff;font-size:16px;font-weight:600;padding:13px;cursor:pointer}
+#alertPop .ap-q{font-size:12.5px;color:#9598a1;margin-top:9px;text-align:center}
 </style>
 </head>
 <body>
@@ -2478,6 +2510,376 @@ if(sessionStorage.getItem("tc_deriv_token")){/* reconnect silently */
  const t=sessionStorage.getItem("tc_deriv_token");
  setTimeout(()=>{if(!S.derivAcct){openConnectDeriv();
   const el=$("dvToken");if(el){el.value=t;connectDeriv();closeSheets()}}},1500)}
+
+/* ============ ALERT LOGIC UPGRADE (video flow) ============ */
+/* plus button on scale at crosshair price -> menu; dashed alert lines with
+   draggable chip/handle/scale label; delete confirm; robust crossing engine
+   fed by watchlist ticks for every symbol; pause/edit; paper pending orders. */
+let alertSeq=Date.now()%100000;
+function alertId(){return "al"+(++alertSeq)+"_"+Math.floor(Math.random()*1e6)}
+function alertType(a){return a.type||(a.dir>0?"above":a.dir<0?"below":"crossing")}
+function alertCondTxt(a){const t=alertType(a);
+ return t==="above"?"Crossing up":t==="below"?"Crossing down":"Crossing"}
+function alertLabel(a){const m=MARKETS[a.market];
+ return `${m.label} ${alertCondTxt(a)} ${fmt(a.price,m.dec)}`}
+S.alerts.forEach(a=>{if(!a.id)a.id=alertId();if(a.armed==null)a.armed=true;
+ if(a.paused==null)a.paused=false;if(!a.type)a.type=alertType(a)});
+saveAlerts();
+let paperOrders=[];try{paperOrders=JSON.parse(localStorage.getItem("tc_paper_orders")||"[]")}catch(e){}
+function savePaperOrders(){try{localStorage.setItem("tc_paper_orders",JSON.stringify(paperOrders))}catch(e){}}
+
+/* ---- DOM: plus button, alert layer, delete dialog ---- */
+const plusBtn=document.createElement("button");plusBtn.id="plusBtn";
+plusBtn.textContent="+";plusBtn.setAttribute("aria-label","Add alert or order at crosshair price");
+$("chartwrap").appendChild(plusBtn);
+const alertLayer=document.createElement("div");alertLayer.id="alertLayer";
+$("chartwrap").appendChild(alertLayer);
+const alertDlg=document.createElement("div");alertDlg.id="alertDlg";
+alertDlg.innerHTML=`<div class="dlg"><button class="dlgx" aria-label="Close">✕</button>
+ <h3>Delete this alert?</h3><p id="alertDlgTxt"></p>
+ <button class="dlgdel">Delete</button><button class="dlgcancel">Cancel</button></div>`;
+document.body.appendChild(alertDlg);
+let pendingDeleteId=null;
+function confirmDeleteAlert(id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ pendingDeleteId=id;
+ $("alertDlgTxt").textContent=`Doing this will permanently delete your "${alertLabel(a)}" alert.`;
+ alertDlg.style.display="flex"}
+function hideAlertDlg(){alertDlg.style.display="none";pendingDeleteId=null}
+alertDlg.querySelector(".dlgx").onclick=hideAlertDlg;
+alertDlg.querySelector(".dlgcancel").onclick=hideAlertDlg;
+alertDlg.addEventListener("pointerdown",e=>{if(e.target===alertDlg)hideAlertDlg()});
+alertDlg.querySelector(".dlgdel").onclick=()=>{const id=pendingDeleteId;hideAlertDlg();
+ S.alerts=S.alerts.filter(a=>a.id!==id);saveAlerts();renderAlertLines(true);
+ toast("Alert deleted");
+ if($("sidepanel").dataset.kind==="alerts")openAlerts()};
+addEventListener("keydown",e=>{if(e.key==="Escape")hideAlertDlg()});
+
+/* ---- alert lines on chart ---- */
+let alertDrag=null,alertSig="";
+function renderAlertLines(force){
+ if(alertDrag&&!force)return;
+ const m=MARKETS[S.market];
+ const rows=S.alerts.filter(a=>a.market===S.market).map(a=>{
+  const y=candleSeries.priceToCoordinate(a.price);
+  return{a,y:y==null?null:Math.round(y)}}).filter(r=>r.y!=null);
+ const sig=S.market+"|"+rows.map(r=>r.a.id+":"+r.a.price+":"+r.y+":"+(r.a.paused?1:0)).join(",");
+ if(!force&&sig===alertSig)return;alertSig=sig;
+ alertLayer.innerHTML=rows.map(({a,y})=>
+  `<div class="alertline${a.paused?" paused":""}" data-alid="${a.id}" style="top:${y}px">
+    <div class="alchip" data-alid="${a.id}"><span class="altxt">${alertLabel(a)}${a.paused?" · Paused":""}</span>
+     <button class="altrash" data-alid="${a.id}" aria-label="Delete alert">🗑</button></div>
+    <div class="alhandle" data-alid="${a.id}"></div>
+    <div class="alscale" data-alid="${a.id}">${fmt(a.price,m.dec)}</div></div>`).join("");
+ alertLayer.querySelectorAll(".altrash").forEach(b=>{
+  b.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault()});
+  b.addEventListener("click",e=>{e.stopPropagation();confirmDeleteAlert(b.dataset.alid)})});
+ alertLayer.querySelectorAll(".alchip,.alhandle,.alscale").forEach(el=>{
+  el.addEventListener("pointerdown",e=>startAlertDrag(e,el.dataset.alid))});
+}
+function startAlertDrag(e,id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ e.stopPropagation();e.preventDefault();haptic();
+ const wrap=$("chartwrap").getBoundingClientRect();
+ alertDrag={id,sy:e.clientY,price:a.price,moved:false,t:Date.now()};
+ const move=ev=>{if(!alertDrag)return;
+  const y=ev.clientY-wrap.top;
+  const p=candleSeries.coordinateToPrice(y);if(p==null||!isFinite(p))return;
+  if(Math.abs(ev.clientY-alertDrag.sy)>5)alertDrag.moved=true;
+  a.price=p;
+  const row=alertLayer.querySelector(`.alertline[data-alid="${id}"]`);
+  if(row){row.style.top=y+"px";
+   row.querySelector(".altxt").textContent=alertLabel(a)+(a.paused?" · Paused":"");
+   row.querySelector(".alscale").textContent=fmt(p,MARKETS[a.market].dec)}};
+ const up=()=>{removeEventListener("pointermove",move,true);
+  removeEventListener("pointerup",up,true);removeEventListener("pointercancel",up,true);
+  const d=alertDrag;alertDrag=null;if(!d)return;
+  if(d.moved){ /* persist + re-arm from current price */
+   const cur=(S.watch[a.market]||{}).price;
+   if(cur!=null)a.prev=cur;a.armed=true;saveAlerts();renderAlertLines(true);
+   toast("Alert moved: "+alertLabel(a))}
+  else if(Date.now()-d.t<450)openEditAlert(id)};
+ addEventListener("pointermove",move,true);
+ addEventListener("pointerup",up,true);
+ addEventListener("pointercancel",up,true);
+}
+const _drawOverlayAlerts=drawOverlay;
+drawOverlay=function(){_drawOverlayAlerts();renderAlertLines()};
+const _switchMarketAlerts=switchMarket;
+switchMarket=function(k){_switchMarketAlerts(k);alertSig="";renderAlertLines(true)};
+
+/* ---- create / edit ---- */
+function pushAlert(price,type,repeat,msg){const m=MARKETS[S.market],cur=lastPrice();
+ const a={id:alertId(),market:S.market,price,
+  dir:type==="above"?1:type==="below"?-1:(cur!=null&&price>=cur?1:-1),
+  type:type||"crossing",prev:cur,armed:true,paused:false,
+  repeat:!!repeat,msg:msg||`${m.label} ${alertCondTxt({type:type||"crossing"})} ${fmt(price,m.dec)}`,
+  expires:Date.now()+30*86400e3,created:Date.now()};
+ S.alerts.push(a);saveAlerts();renderAlertLines(true);
+ if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
+ return a}
+function addAlertAt(price){const a=pushAlert(price,"crossing",false);
+ closeSheets();toast("Alert created: "+alertLabel(a))}
+function createAlert2(){const price=+$("alValue").value,cur=lastPrice();
+ if(!price||cur==null){$("alErr").textContent="Enter a price (wait for a live tick first).";return}
+ const a=pushAlert(price,$("alType").value,$("alRepeat").value==="every",$("alMsg").value.trim());
+ closeSheets();toast("Alert created: "+alertLabel(a))}
+function addAlert(){const price=+$("alertPrice").value,w=S.watch[S.market];
+ if(!price||!w){$("alertErr").textContent="Enter a price (wait for a live tick first).";return}
+ pushAlert(price,"crossing",false);openAlerts()}
+function deleteAlert(i){const a=S.alerts[i];if(a)confirmDeleteAlert(a.id)}
+function toggleAlertPause(id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ a.paused=!a.paused;const cur=(S.watch[a.market]||{}).price;
+ if(!a.paused&&cur!=null){a.prev=cur;a.armed=true}
+ saveAlerts();renderAlertLines(true);
+ toast(a.paused?"Alert paused":"Alert resumed: "+alertLabel(a));
+ if($("sidepanel").dataset.kind==="alerts")openAlerts()}
+function openEditAlert(id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ const m=MARKETS[a.market];
+ openSheet(`<div class="grab"></div><div class="sheethead"><span class="sp"></span>
+  <div class="sheettitle">Edit alert on ${m.label}</div>
+  <button class="sheetclose" onclick="closeSheets()">✕</button></div>
+  <div class="alertfield"><label>Trigger type</label>
+   <select id="edType">${[["crossing","Crossing"],["above","Crossing up"],["below","Crossing down"]]
+    .map(([v,l])=>`<option value="${v}" ${alertType(a)===v?"selected":""}>${l}</option>`).join("")}</select></div>
+  <div class="alertfield"><label>Value</label>
+   <input type="number" step="any" id="edValue" value="${fmt(a.price,m.dec).replace(/,/g,"")}"></div>
+  <div class="alertfield"><label>Trigger</label>
+   <select id="edRepeat"><option value="once" ${a.repeat?"":"selected"}>Once only</option>
+   <option value="every" ${a.repeat?"selected":""}>Every time</option></select></div>
+  <div class="alertfield"><label>Message</label>
+   <input type="text" id="edMsg" value="${(a.msg||"").replace(/"/g,"&quot;")}"></div>
+  <div class="err" id="edErr"></div>
+  <button class="actrow" onclick="toggleAlertPause('${a.id}');closeSheets()"><span>${a.paused?"Resume alert":"Pause alert"}</span><span>›</span></button>
+  <button class="actrow" onclick="confirmDeleteAlert('${a.id}')"><span style="color:#f23645">Delete alert</span><span>›</span></button>
+  <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
+  <button class="black" onclick="saveEditAlert('${a.id}')">Save</button></div>`);
+ $("sidepanel").dataset.kind="editalert"}
+function saveEditAlert(id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ const price=+$("edValue").value;
+ if(!price){$("edErr").textContent="Enter a price.";return}
+ a.price=price;a.type=$("edType").value;
+ a.dir=a.type==="above"?1:a.type==="below"?-1:a.dir;
+ a.repeat=$("edRepeat").value==="every";a.msg=$("edMsg").value.trim();
+ const cur=(S.watch[a.market]||{}).price;if(cur!=null)a.prev=cur;a.armed=true;
+ saveAlerts();renderAlertLines(true);closeSheets();toast("Alert saved: "+alertLabel(a))}
+
+/* ---- alerts list ---- */
+function openAlerts(){const m=MARKETS[S.market],w=S.watch[S.market];
+ const row=a=>{const am=MARKETS[a.market],cur=(S.watch[a.market]||{}).price;
+  const dist=cur?((a.price-cur)/cur*100):null;
+  return `<div class="wrow" style="padding:12px 4px"><div class="mid">
+   <div class="sym" style="font-size:16px">${alertLabel(a)}${a.paused?" · Paused":""}</div>
+   <div class="nm" style="font-size:13px">${a.repeat?"Every time":"Once only"}${dist!=null?` · ${dist>=0?"+":""}${dist.toFixed(2)}% away`:""}${a.msg?" · "+a.msg:""}</div></div>
+   <button onclick="toggleAlertPause('${a.id}')">${a.paused?"Resume":"Pause"}</button>
+   <button onclick="openEditAlert('${a.id}')">Edit</button>
+   <button onclick="confirmDeleteAlert('${a.id}')">Delete</button></div>`};
+ openSheet(sheetHead("Alerts")+
+ `<div class="note">Alerts fire on a true price crossing while this page is open — for every watchlist symbol, even one you are not viewing. Drag an alert line on the chart to move it. Current ${m.label}: <b>${w?fmt(w.price,m.dec):"—"}</b></div>
+  <label>Alert price (${m.label})</label>
+  <input type="number" step="any" id="alertPrice" value="${w?fmt(w.price,m.dec).replace(/,/g,""):""}">
+  <div class="err" id="alertErr"></div>
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="addAlert()">Create alert</button>
+  <h3>Active alerts</h3>`+
+ (S.alerts.filter(a=>!a.paused).length?S.alerts.filter(a=>!a.paused).map(row).join("")
+  :`<div class="note">No active alerts.</div>`)+
+ `<h3>Paused</h3>`+
+ (S.alerts.filter(a=>a.paused).length?S.alerts.filter(a=>a.paused).map(row).join("")
+  :`<div class="note">No paused alerts.</div>`)+
+ (paperOrders.length?`<h3>Paper pending orders</h3>`+paperOrders.map((o,i)=>
+  `<div class="wrow" style="padding:12px 4px"><div class="mid">
+   <div class="sym" style="font-size:16px">${o.side>0?"Buy":"Sell"} ${o.qty} ${MARKETS[o.market].label} @ ${fmt(o.price,MARKETS[o.market].dec)} ${o.type}</div></div>
+   <button onclick="paperOrders.splice(${i},1);savePaperOrders();openAlerts()">Cancel</button></div>`).join(""):""));
+ $("sidepanel").dataset.kind="alerts"}
+
+/* ---- candle-touch popup queue ---- */
+const alertPop=document.createElement("div");alertPop.id="alertPop";
+alertPop.innerHTML=`<div class="ap-sym"></div><div class="ap-title">🔔 Alert touched</div>
+ <div class="ap-price"></div><div class="ap-meta"></div>
+ <div class="ap-btns"><button class="ap-dismiss">Dismiss</button>
+ <button class="ap-snooze">Snooze 5m</button></div><div class="ap-q"></div>`;
+document.body.appendChild(alertPop);
+let alertPopQueue=[],alertPopCurrent=null;
+function qatarNow(){return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",
+ hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date())+" Qatar"}
+function queueAlertPopup(a,price,candle){
+ alertPopQueue.push({id:a.id,market:a.market,alertPrice:a.price,price,
+  high:candle?candle.high:null,low:candle?candle.low:null,
+  repeat:!!a.repeat,msg:a.msg||"",time:qatarNow()});
+ showNextAlertPopup()}
+function showNextAlertPopup(){if(alertPopCurrent||!alertPopQueue.length)return;
+ const q=alertPopCurrent=alertPopQueue.shift(),m=MARKETS[q.market];
+ alertPop.querySelector(".ap-sym").textContent=m.label+" · "+m.full;
+ alertPop.querySelector(".ap-price").textContent=fmt(q.alertPrice,m.dec);
+ alertPop.querySelector(".ap-meta").innerHTML=
+  `Current price <b>${fmt(q.price,m.dec)}</b>`+
+  (q.high!=null?`<br>Candle high ${fmt(q.high,m.dec)} · low ${fmt(q.low,m.dec)}`:"")+
+  `<br>${q.time}${q.msg?"<br>"+q.msg:""}`;
+ alertPop.querySelector(".ap-q").textContent=
+  alertPopQueue.length?alertPopQueue.length+" more alert(s) waiting":"";
+ alertPop.classList.add("on");haptic();
+ if(navigator.vibrate)navigator.vibrate([200,80,200]);
+ try{const ctx=new(window.AudioContext||window.webkitAudioContext)();
+  [880,1174].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();
+   o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.value=.12;
+   o.start(ctx.currentTime+i*.18);o.stop(ctx.currentTime+i*.18+.3)})}catch(e){}
+ try{if(window.Notification&&Notification.permission==="granted")
+  new Notification(m.label+" alert touched "+fmt(q.alertPrice,m.dec),
+   {body:"Current "+fmt(q.price,m.dec)+" · "+q.time})}catch(e){}}
+function resolveAlertPopup(snooze){const q=alertPopCurrent;alertPopCurrent=null;
+ alertPop.classList.remove("on");if(!q){showNextAlertPopup();return}
+ const a=S.alerts.find(x=>x.id===q.id);
+ if(a){if(snooze){a.snoozedUntil=Date.now()+5*60000;a.armed=false;
+    toast("Alert snoozed 5 minutes: "+alertLabel(a))}
+   else if(!a.repeat){S.alerts=S.alerts.filter(x=>x.id!==q.id);
+    toast("Alert done and removed: "+alertLabel(a))}
+   /* every-time + dismiss: stays, disarmed until candle moves away */
+   saveAlerts();renderAlertLines(true)}
+ setTimeout(showNextAlertPopup,180)}
+alertPop.querySelector(".ap-dismiss").onclick=()=>resolveAlertPopup(false);
+alertPop.querySelector(".ap-snooze").onclick=()=>resolveAlertPopup(true);
+
+/* ---- engine: candle touch (wick counts), per-symbol, no spam ---- */
+let alertPrevSavedAt=0;
+function candleTouchHit(a,price,candle,prev){
+ /* returns true if the forming candle range (or tick segment for symbols
+    not on screen) touches the alert from the required side */
+ const t=alertType(a);
+ if(candle){
+  if(!(candle.low<=a.price&&a.price<=candle.high))return false;
+  if(t==="above")return candle.open<a.price||prev<a.price;
+  if(t==="below")return candle.open>a.price||prev>a.price;
+  return true}
+ const lo=Math.min(prev,price),hi=Math.max(prev,price);
+ if(!(lo<=a.price&&a.price<=hi))return false;
+ if(t==="above")return prev<a.price;
+ if(t==="below")return prev>a.price;
+ return prev!==a.price}
+checkAlerts=function(k,price){
+ /* paper pending orders fill on ticks too */
+ if(paperOrders.length&&!S.replay.on){let filled=false;
+  paperOrders=paperOrders.filter(o=>{if(o.market!==k)return true;
+   const hit=o.type==="limit"?(o.side>0?price<=o.price:price>=o.price)
+                             :(o.side>0?price>=o.price:price<=o.price);
+   if(hit){filled=true;
+    toast(`Paper order filled: ${o.side>0?"Buy":"Sell"} ${o.qty} ${MARKETS[k].label} @ ${fmt(price,MARKETS[k].dec)} (${o.type} ${fmt(o.price,MARKETS[k].dec)})`);
+    if(navigator.vibrate)navigator.vibrate(150);return false}
+   return true});
+  if(filled)savePaperOrders()}
+ if(S.replay.on||!S.alerts.length)return;
+ const candle=(k===S.market&&S.candles.length)?S.candles[S.candles.length-1]:null;
+ let changed=false;
+ for(const a of S.alerts){
+  if(a.market!==k||a.paused)continue;
+  if(a.expires&&Date.now()>a.expires){a._expired=true;changed=true;continue}
+  if(a.prev==null){a.prev=price;changed=true;continue} /* first tick: arm, never fire */
+  const prev=a.prev;a.prev=price;
+  const touching=candle?(candle.low<=a.price&&a.price<=candle.high)
+                       :(Math.min(prev,price)<=a.price&&a.price<=Math.max(prev,price));
+  if(!a.armed){
+   /* re-arm only after the candle moves away: a later candle whose range
+      no longer includes the alert price (tick segment away off-screen),
+      and any snooze has expired */
+   const away=candle?(a.touchCandleTime!=null&&candle.time>a.touchCandleTime&&!touching)
+                    :!touching;
+   if(away&&!(a.snoozedUntil&&Date.now()<a.snoozedUntil)){
+    a.armed=true;a.touchCandleTime=null;changed=true}
+   continue}
+  if(a.snoozedUntil&&Date.now()<a.snoozedUntil)continue;
+  if(candleTouchHit(a,price,candle,prev)){
+   a.armed=false;a.touchCandleTime=candle?candle.time:null;changed=true;
+   queueAlertPopup(a,price,candle)}}
+ if(S.alerts.some(a=>a._expired)){S.alerts=S.alerts.filter(a=>!a._expired);
+  renderAlertLines(true)}
+ if(changed){saveAlerts();alertPrevSavedAt=Date.now()}
+ else if(Date.now()-alertPrevSavedAt>5000){saveAlerts();alertPrevSavedAt=Date.now()}
+};
+
+/* ---- plus button at crosshair price ---- */
+let plusPrice=null,plusHideTimer=null;
+chart.subscribeCrosshairMove(p=>{
+ if(p&&p.point&&S.tool==="cursor"&&!isBlind()){
+  const price=candleSeries.coordinateToPrice(p.point.y);
+  if(price!=null&&isFinite(price)){plusPrice=price;
+   plusBtn.style.display="flex";
+   plusBtn.style.top=Math.max(2,p.point.y-15)+"px";
+   if(SP.position==="left"){plusBtn.style.left="74px";plusBtn.style.right="auto"}
+   else{plusBtn.style.right="74px";plusBtn.style.left="auto"}
+   clearTimeout(plusHideTimer);
+   plusHideTimer=setTimeout(()=>{plusBtn.style.display="none"},3500);
+   return}}
+});
+plusBtn.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault()});
+plusBtn.addEventListener("click",e=>{e.stopPropagation();
+ if(plusPrice!=null)openPlusMenu(plusPrice)});
+function openPlusMenu(price){const m=MARKETS[S.market],ps=fmt(price,m.dec);
+ openSheet(`<div class="grab"></div>`+
+  ctxRow(CICO.alert,`Add alert on ${m.label} at ${ps}`,`addAlertAt(${price})`)+
+  ctxRow(CICO.order,`Buy 1 ${m.label} @ ${ps} limit`,`openOrderAt(1,'limit',${price})`)+
+  ctxRow(CICO.order,`Sell 1 ${m.label} @ ${ps} stop`,`openOrderAt(-1,'stop',${price})`)+
+  ctxRow(CICO.order,`Add order on ${m.label} at ${ps}…`,`openOrderAt(0,'limit',${price})`)+
+  ctxRow("",`Draw horizontal line at ${ps}`,`drawHLineAt(${price})`));
+ $("sidepanel").classList.add("darkmenu");
+ $("sidepanel").dataset.kind="plusmenu"}
+const _openSheetAlerts=openSheet;
+openSheet=function(html){$("sidepanel").classList.remove("darkmenu");_openSheetAlerts(html)};
+function drawHLineAt(price){const c=visibleCandles();
+ const t=c.length?c[c.length-1].time:Math.floor(Date.now()/1000);
+ (S.drawings[S.market]=S.drawings[S.market]||[]).push({type:"horizontal",pts:[{time:t,price}]});
+ saveDrawings();drawOverlay();closeSheets();
+ toast("Horizontal line at "+fmt(price,MARKETS[S.market].dec))}
+
+/* ---- order sheet (paper pending / Deriv panel) ---- */
+function openOrderAt(side,type,price){const m=MARKETS[S.market],a=S.derivAcct;
+ const sideVal=side===0?1:side;
+ openSheet(sheetHead(`Add order on ${m.label}`)+
+ `<div class="alertfield"><label>Side</label>
+   <select id="ordSide"><option value="1" ${sideVal>0?"selected":""}>Buy</option>
+   <option value="-1" ${sideVal<0?"selected":""}>Sell</option></select></div>
+  <div class="alertfield"><label>Type</label>
+   <select id="ordType">${["limit","stop","market"].map(t=>
+    `<option value="${t}" ${t===type?"selected":""}>${t[0].toUpperCase()+t.slice(1)}</option>`).join("")}</select></div>
+  <div class="alertfield"><label>Price</label>
+   <input type="number" step="any" id="ordPrice" value="${fmt(price,m.dec).replace(/,/g,"")}"></div>
+  <div class="alertfield"><label>Quantity</label>
+   <input type="number" step="any" id="ordQty" value="1"></div>
+  <div class="note">${a&&m.trade
+   ?`Deriv connected (${a.isVirtual?"DEMO":"🔴 LIVE"}). Deriv multiplier contracts execute at market — pending limit/stop prices cannot be placed there, so this opens the Deriv panel with your side selected and every order still asks for confirmation.`
+   :`Paper order — fills when price reaches your level while this page is open. Nothing real is placed.`}</div>
+  <div class="err" id="ordErr"></div>
+  <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
+  <button class="black" onclick="submitOrderAt()">${a&&m.trade?"Open Deriv panel":"Place paper order"}</button></div>`);
+ $("sidepanel").dataset.kind="orderat"}
+function submitOrderAt(){const m=MARKETS[S.market],a=S.derivAcct;
+ const side=+$("ordSide").value,type=$("ordType").value,
+       price=+$("ordPrice").value,qty=+$("ordQty").value||1;
+ if(a&&m.trade){S.tradeDir=side;openConnectDeriv();
+  toast(`${side>0?"Buy":"Sell"} selected — Deriv executes at market, confirm stake/SL/TP there`);return}
+ if(type!=="market"&&!price){$("ordErr").textContent="Enter a price.";return}
+ if(type==="market"){const cur=lastPrice();
+  closeSheets();toast(`Paper order filled: ${side>0?"Buy":"Sell"} ${qty} ${m.label} @ ${cur!=null?fmt(cur,m.dec):"—"} (market)`);return}
+ paperOrders.push({market:S.market,side,type,price,qty,created:Date.now()});
+ savePaperOrders();closeSheets();
+ toast(`Paper ${type} order set: ${side>0?"Buy":"Sell"} ${qty} ${m.label} @ ${fmt(price,m.dec)}`)}
+
+/* ---- scale menu: video rows (Indexed to 100, lock ratio, submenus) ---- */
+function openScaleMenu(){try{
+ const chk=m=>`<span class="check">${SP.mode===m?"✓":""}</span>`;
+ openSheet(ctxHead()+
+  ctxRow("",`Currency`,"openScaleMenu()",`<span class="val">USD ›</span>`)+
+  ctxRow("",`↺&nbsp; Reset price scale`,"scaleReset()")+
+  ctxRow("",`Auto (fits data to screen)`,"scaleSet('auto',"+(!SP.auto)+")",SP.auto?`<span class="check">✓</span>`:"")+
+  ctxRow("",`Lock price to bar ratio`,"toast('Lock price to bar ratio is not available in this chart')",`<span class="val">0.0691</span>`)+
+  ctxRow("",`Scale price chart only`,"scaleSet('auto',true)")+
+  ctxRow("",`Invert scale`,"toast('Invert scale is not available in this chart')")+
+  [[0,"Regular"],[2,"Percent"],[3,"Indexed to 100"],[1,"Logarithmic"]].map(([m,n])=>
+   `<button class="ctxrow" onclick="scaleSet('mode',${m})">${chk(m)}<span>${n}</span></button>`).join("")+
+  ctxRow("",SP.position==="right"?"Move scale to left":"Move scale to right",
+   `scaleSet('position','${SP.position==="right"?"left":"right"}')`)+
+  ctxRow("",`Labels`,"openScalesLines()",`<span class="val">›</span>`)+
+  ctxRow("",`Lines`,"openScalesLines()",`<span class="val">›</span>`)+
+  ctxRow("",`Plus button`,"toast('Plus button appears at the crosshair price')",`<span class="check">✓</span>`)+
+  ctxRow(CICO.gear,`More settings…`,"openScalesLines()"));
+ $("sidepanel").dataset.kind="scalemenu"}catch(e){closeSheets();toast("Scale menu error — sheet closed")}}
+renderAlertLines(true);
 </script>
 </body>
 </html>
