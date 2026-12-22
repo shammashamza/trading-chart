@@ -63,7 +63,7 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #chartArea{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--bg)}
 #chartwrap{flex:1;position:relative;min-width:0;min-height:0;background:var(--bg);transition:opacity .35s ease}
 #chartwrap.fading{opacity:.25}
-#chart{position:absolute;inset:0;touch-action:none}
+#chart{position:absolute;inset:0;z-index:2;touch-action:none}
 #watermark{position:absolute;inset:0;z-index:1;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;display:none;flex-direction:column;align-items:center;justify-content:center;transform:translateY(-4%);pointer-events:none;overflow:hidden;white-space:nowrap;text-align:center}
 #watermark .wmTf{font-size:clamp(54px,14vw,110px);font-weight:400;line-height:1}
 #watermark .wmName{font-size:clamp(24px,6vw,44px);font-weight:400;letter-spacing:-.5px}
@@ -198,7 +198,7 @@ tr.clickable{cursor:pointer}
  </section>
  <section id="chartArea">
   <div id="chartwrap">
-   <div id="chart"></div><div id="watermark"></div><canvas id="overlay"></canvas>
+   <div id="watermark"></div><div id="chart"></div><canvas id="overlay"></canvas>
    <div id="legend">
     <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
     <button class="indchip" id="indChip"><span>⌄</span><span id="indCount">0</span></button>
@@ -398,7 +398,7 @@ function updateWatermark(){const w=$("watermark");if(!w)return;
  w.style.color=isLightBg()?"#eef0f4":hexToRgba(CS.scaleText,0.09)}
 function applyChartSettings(volColors){
  chart.applyOptions({
-  layout:{background:{color:CS.bg},textColor:CS.scaleText,fontSize:CS.fontSize,fontFamily:"'Trebuchet MS',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif",attributionLogo:false},
+  layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:CS.scaleText,fontSize:CS.fontSize,fontFamily:"'Trebuchet MS',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif",attributionLogo:false},
   grid:{vertLines:{visible:CS.gridV,color:CS.gridColor},horzLines:{visible:CS.gridH,color:CS.gridColor}},
   crosshair:{vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
   rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor},
@@ -413,6 +413,7 @@ function applyChartSettings(volColors){
  vwapSeries.applyOptions({color:CS.vwap});
  const light=isLightBg(),root=document.documentElement.style;
  root.setProperty("--bg",CS.bg);
+ $("chartwrap").style.background=CS.bg;
  root.setProperty("--panel",light?"#ffffff":"#1e222d");
  root.setProperty("--border",light?"#e0e3eb":"#2a2e39");
  root.setProperty("--text",light?"#131722":"#d1d4dc");
@@ -427,8 +428,9 @@ function applyChartSettings(volColors){
  saveChartSettings()}
 
 /* ============ chart ============ */
+document.documentElement.style.setProperty("--bg",CS.bg);$("chartwrap").style.background=CS.bg;
 const chart=LightweightCharts.createChart($("chart"),{
- layout:{background:{color:CS.bg},textColor:CS.scaleText,fontSize:CS.fontSize,fontFamily:"'Trebuchet MS',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif",attributionLogo:false},
+ layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:CS.scaleText,fontSize:CS.fontSize,fontFamily:"'Trebuchet MS',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif",attributionLogo:false},
  grid:{vertLines:{visible:CS.gridV,color:CS.gridColor},horzLines:{visible:CS.gridH,color:CS.gridColor}},
  crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
   vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
