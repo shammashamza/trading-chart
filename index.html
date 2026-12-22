@@ -857,11 +857,15 @@ function tradeAnalytics(trades,balance0){
   avgR:ts.length?totalR/ts.length:0,totalR,
   expectancy:ts.length?(bal-start)/ts.length:0,expectancyR:ts.length?totalR/ts.length:0,
   best,worst,bestR:best?+best.r||0:0,worstR:worst?+worst.r||0:0}}
-function replayTradeMath(dir,entry,exit,sl,riskAmt,costR,frac){
+function replayTradeMath(dir,entry,exit,sl,riskAmt,costR,frac,market){
  const dist=Math.abs(entry-sl);if(!dist||!dir)return null;
  const f=frac==null?1:frac,cost=+costR||0;
+ const spec=typeof posSpec==="function"?posSpec(market||"gold"):null;
+ const moveVal=spec?posMoveValue(spec,entry):1;
  const rGross=(dir>0?(exit-entry):(entry-exit))/dist,r=rGross-cost;
- return{dist,qty:(+riskAmt||0)/dist,rGross,r,pnl:(+riskAmt||0)*f*r,frac:f}}
+ return{dist,qty:(+riskAmt||0)/(dist*moveVal),rGross,r,
+  pnl:(+riskAmt||0)*f*r,frac:f,spec,
+  pips:spec?dist/spec.pip:dist}}
 function blindStartIndex(n,rand){
  const rnd=typeof rand==="function"?rand:Math.random;
  if(n<30)return 0;
@@ -2110,7 +2114,7 @@ function applyBlindMode(){
 /* ---- controls + trade panel ---- */
 function replayOpenPnl(){
  const r=S.replay,c=S.candles[r.idx];if(!r.paper||!c)return null;
- return replayTradeMath(r.paper.dir,r.paper.entry,c.close,r.paper.sl,r.paper.riskAmt,r.costR,r.paper.remain)}
+ return replayTradeMath(r.paper.dir,r.paper.entry,c.close,r.paper.sl,r.paper.riskAmt,r.costR,r.paper.remain,S.market)}
 function renderReplayBar(){
  const r=S.replay,c=S.candles[r.idx];if(!c)return;
  const dec=MARKETS[S.market].dec,total=r.endIdx-r.startIdx+1,pos=r.idx-r.startIdx+1;
@@ -2119,7 +2123,7 @@ function renderReplayBar(){
  const atr=atrArr(visibleCandles()).pop()||c.close*0.001;
  let tradeHtml="";
  if(r.paper){const p=r.paper;
-  tradeHtml=`<div class="rprow"><span class="rpstat" style="color:${p.dir>0?"#089981":"#f23645"}">${p.dir>0?"LONG":"SHORT"} ${fmt(p.qty*p.remain,4)} @ ${fmt(p.entry,dec)}</span>
+  tradeHtml=`<div class="rprow"><span class="rpstat" style="color:${p.dir>0?"#089981":"#f23645"}">${p.dir>0?"LONG":"SHORT"} ${fmt(p.qty*p.remain,2)} lots @ ${fmt(p.entry,dec)}</span>
    <span class="rpstat" style="color:${pnl&&pnl.pnl>=0?"#089981":"#f23645"}">Open PnL ${pnl?(pnl.pnl>=0?"+$":"-$")+fmt(Math.abs(pnl.pnl))+" ("+pnl.r.toFixed(2)+"R)":"—"}</span>
    <label style="margin:0">SL <input type="number" step="any" id="rpSL2" value="${fmt(p.sl,dec).replace(/,/g,"")}" onchange="updateReplaySLTP()"></label>
    <label style="margin:0">TP <input type="number" step="any" id="rpTP2" value="${fmt(p.tp,dec).replace(/,/g,"")}" onchange="updateReplaySLTP()"></label>
@@ -2158,7 +2162,8 @@ function updateReplayPreview(){
  const riskAmt=+$("rpRiskAmt").value||0,sl=+$("rpSL").value;
  const atr=atrArr(visibleCandles()).pop()||c.close*0.001;
  const dist=sl?Math.abs(c.close-sl):1.5*atr;
- el.textContent=riskAmt&&dist?`Qty ${fmt(riskAmt/dist,4)} · ${r.riskPct}% risk · cost ${r.costR}R`:""}
+ const spec=posSpec(S.market),mv=posMoveValue(spec,c.close);
+ el.textContent=riskAmt&&dist?`Qty ${fmt(riskAmt/(dist*mv),2)} lots · stop ${fmt(dist/spec.pip,1)} ${spec.unit} · ${r.riskPct}% risk · cost ${r.costR}R`:""}
 function openReplayJump(){
  const c=S.candles[S.replay.idx];
  openSheet(sheetHead("Jump to date")+
@@ -2213,7 +2218,7 @@ function replayTrade(dir){
  if(dir<0&&(sl<=c.close||tp>=c.close)){toast("Short needs SL above entry and TP below entry");return}
  if(!(riskAmt>0)){toast("Risk $ must be above zero");return}
  r.paper={dir,entry:c.close,entryTime:c.time,entryIdx:r.idx,sl,tp,riskAmt,
-  qty:riskAmt/Math.abs(c.close-sl),remain:1};
+  qty:riskAmt/(Math.abs(c.close-sl)*posMoveValue(posSpec(S.market),c.close)),remain:1};
  haptic();drawReplayLines();renderReplayBar();
  toast(`${dir>0?"LONG":"SHORT"} @ ${fmt(c.close,MARKETS[S.market].dec)} · risk $${fmt(riskAmt)}`)}
 function updateReplaySLTP(){
@@ -2226,7 +2231,7 @@ function updateReplaySLTP(){
 function closeReplayTrade(frac,exitPrice,reason){
  const r=S.replay,p=r.paper,c=S.candles[r.idx];if(!p||!c)return null;
  const f=Math.min(frac,p.remain);
- const m=replayTradeMath(p.dir,p.entry,exitPrice,p.sl,p.riskAmt,r.costR,f);
+ const m=replayTradeMath(p.dir,p.entry,exitPrice,p.sl,p.riskAmt,r.costR,f,S.market);
  if(!m)return null;
  r.balance+=m.pnl;
  const t={dir:p.dir,entryTime:p.entryTime,exitTime:c.time,entryIdx:p.entryIdx,exitIdx:r.idx,
@@ -2720,15 +2725,16 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
      const g=posGeom(d),entry=pts[0].price,sl=pts[1].price,tp=(pts[2]||pts[1]).price;
      if(g.yE!=null&&g.yS!=null&&g.yT!=null){
       const dir=d.type==="longpos"?1:-1,risk=Math.abs(entry-sl)||1e-9;
-      const qty=(S.replay.on?S.replay.balance*S.replay.riskPct/100:1)/risk,last=lastPrice()||entry;
-      const pnl=dir*(last-entry)*qty,rr=Math.abs(tp-entry)/risk;
+      const _spec=posSpec(S.market),_mv=posMoveValue(_spec,entry);
+      const qty=(S.replay.on?S.replay.balance*S.replay.riskPct/100:1)/(risk*_mv),last=lastPrice()||entry;
+      const pnl=dir*(last-entry)*qty*_mv,rr=Math.abs(tp-entry)/risk;
       ctx.fillStyle="rgba(8,153,129,.20)";ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
       ctx.fillStyle="rgba(242,54,69,.20)";ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
       ctx.strokeStyle="#434651";line(g.x1,g.yE,g.x2,g.yE);
       const pct=v=>Math.abs(v/entry*100).toFixed(3)+"%";
-      label(`Target: ${fmt(Math.abs(tp-entry),dec)} (${pct(tp-entry)}) ${fmt(Math.abs(tp-entry)*qty,1)}, Amount: ${fmt((S.replay.on?S.replay.balance:100)+Math.abs(tp-entry)*qty,1)}`,g.x1+4,g.yT,"#089981");
-      label(`${pnl>=0?"Open":"Closed"} PnL: ${fmt(pnl,3)}, Qty: ${fmt(qty,0)}  Risk/reward ratio: ${rr.toFixed(2)}`,g.x1+4,g.yE,"#f23645");
-      label(`Stop: ${fmt(Math.abs(sl-entry),dec)} (${pct(sl-entry)}) ${fmt(Math.abs(sl-entry)*qty,1)}, Amount: ${fmt((S.replay.on?S.replay.balance:100)-Math.abs(sl-entry)*qty,1)}`,g.x1+4,g.yS,"#f23645")}}
+      label(`Target: ${fmt(Math.abs(tp-entry),dec)} (${pct(tp-entry)}) ${fmt(Math.abs(tp-entry)/_spec.pip,1)} ${_spec.unit}, Amount: ${fmt(Math.abs(tp-entry)*qty*_mv,1)}`,g.x1+4,g.yT,"#089981");
+      label(`${pnl>=0?"Open":"Closed"} PnL: ${fmt(pnl,3)}, Qty: ${fmt(qty,2)} lots  Risk/reward ratio: ${rr.toFixed(2)}`,g.x1+4,g.yE,"#f23645");
+      label(`Stop: ${fmt(Math.abs(sl-entry),dec)} (${pct(sl-entry)}) ${fmt(Math.abs(sl-entry)/_spec.pip,1)} ${_spec.unit}, Amount: ${fmt(Math.abs(sl-entry)*qty*_mv,1)}`,g.x1+4,g.yS,"#f23645")}}
    }}
   ctx.globalAlpha=1;
   if(idx===selIdx){ctx.fillStyle="#fff";ctx.strokeStyle="#2962ff";ctx.lineWidth=2;
@@ -4345,16 +4351,47 @@ const POS_TICK={gold:.01,nasdaq:.01,spx:.01,eurusd:.00001,gbpusd:.00001,
  usdjpy:.001,audusd:.00001,usdcad:.00001,usdchf:.00001,nzdusd:.00001,
  btcusd:.01,ethusd:.01};
 function posTickSize(market){return POS_TICK[market]||.01}
-function posCalc(dir,entry,stop,target,riskAmt,current,tick){
+/* Standard pip / contract specs. Gold: 1 pip = $0.10 move, 1 lot = 100 oz,
+   so $1.00 move = 10 pips = $100/lot and 0.01 lot x $1 move = $1 exactly.
+   Forex: 1 pip = 0.0001 (JPY 0.01), 1 lot = 100,000 units (~$10/pip/lot
+   for USD-quoted pairs; USD-base pairs converted at current price).
+   Indices: 1 point, $10/point/lot. Crypto: 1.0, 1 unit/lot. */
+const POS_SPEC={
+ gold:{pip:.10,contract:100,unit:"pips",quoteUsd:true},
+ nasdaq:{pip:1,contract:10,unit:"points",quoteUsd:true},
+ spx:{pip:1,contract:10,unit:"points",quoteUsd:true},
+ eurusd:{pip:.0001,contract:100000,unit:"pips",quoteUsd:true},
+ gbpusd:{pip:.0001,contract:100000,unit:"pips",quoteUsd:true},
+ audusd:{pip:.0001,contract:100000,unit:"pips",quoteUsd:true},
+ nzdusd:{pip:.0001,contract:100000,unit:"pips",quoteUsd:true},
+ usdjpy:{pip:.01,contract:100000,unit:"pips",quoteUsd:false},
+ usdcad:{pip:.0001,contract:100000,unit:"pips",quoteUsd:false},
+ usdchf:{pip:.0001,contract:100000,unit:"pips",quoteUsd:false},
+ btcusd:{pip:1,contract:1,unit:"points",quoteUsd:true},
+ ethusd:{pip:1,contract:1,unit:"points",quoteUsd:true}};
+function posSpec(market,contractOverride){
+ const base=POS_SPEC[market]||POS_SPEC.gold;
+ return{...base,contract:contractOverride>0?+contractOverride:base.contract}}
+/* $ value of a 1.00 price move for 1 lot (USD-base FX converted at price) */
+function posMoveValue(spec,price){
+ return spec.contract/(spec.quoteUsd?1:Math.max(price||1,1e-9))}
+function posPipValue(spec,price){return posMoveValue(spec,price)*spec.pip}
+function posCalc(dir,entry,stop,target,riskAmt,current,spec){
+ spec=spec&&typeof spec==="object"?spec:posSpec("gold");
  const stopDist=Math.abs(entry-stop),targetDist=Math.abs(target-entry);
- const qty=stopDist>0?riskAmt/stopDist:0;
+ const moveVal=posMoveValue(spec,current||entry);
+ const qty=stopDist>0?riskAmt/(stopDist*moveVal):0; /* lots */
  const rr=stopDist>0?targetDist/stopDist:0;
- const pnl=qty*dir*(current-entry); /* long: qty*(cur-entry) · short: qty*(entry-cur) */
- return{stopDist,targetDist,qty,rr,pnl,
-  stopTicks:tick>0?stopDist/tick:0,targetTicks:tick>0?targetDist/tick:0,
+ const pnl=qty*moveVal*dir*(current-entry);
+ return{stopDist,targetDist,qty,rr,pnl,spec,moveVal,
+  pipValue:posPipValue(spec,current||entry),
+  stopPips:spec.pip>0?stopDist/spec.pip:0,
+  targetPips:spec.pip>0?targetDist/spec.pip:0,
+  stopTicks:spec.pip>0?stopDist/spec.pip:0,
+  targetTicks:spec.pip>0?targetDist/spec.pip:0,
   stopPct:entry?stopDist/Math.abs(entry)*100:0,
   targetPct:entry?targetDist/Math.abs(entry)*100:0,
-  stopAmount:qty*stopDist,targetAmount:qty*targetDist}}
+  stopAmount:qty*moveVal*stopDist,targetAmount:qty*moveVal*targetDist}}
 function posTouch(dir,entry,stop,target,price,bar){
  if(bar){ /* SL first when one bar spans both levels */
   const hitStop=dir>0?bar.low<=stop:bar.high>=stop;
@@ -4468,7 +4505,7 @@ function checkPosClosed(d){
  if(!hit)return;
  const level=hit==="stop"?stop:target;
  const c=posCalc(dir,entry,stop,target,d.riskAmt||posDefaultRisk(),
-  level,posTickSize(S.market));
+  level,posSpec(S.market,d.contractSize));
  d.posClosed={reason:hit,price:level,pnl:c.pnl,qty:c.qty,rr:c.rr,at};
  try{saveDrawings()}catch(e){}
  toast((dir>0?"Long":"Short")+" position closed at "+
@@ -4538,8 +4575,8 @@ function drawPositions(ctx,W,H){
    stop=d.pts[1].price,target=(d.pts[2]||d.pts[1]).price,
    closed=d.posClosed;
   const cur=closed?closed.price:(lastPrice()!=null?lastPrice():entry);
-  const c=posCalc(dir,entry,stop,target,d.riskAmt,cur,posTickSize(S.market));
-  const pnl=closed?closed.pnl:c.pnl,qty=closed?closed.qty:c.qty,
+  const c=posCalc(dir,entry,stop,target,d.riskAmt,cur,posSpec(S.market,d.contractSize));
+  const pnl=closed?closed.pnl:c.pnl,qty=c.qty,
    rr=closed?closed.rr:c.rr;
   const pending=posIsPending(d)&&posFadeOn(d);
   const zoneA=pending?.07:.32;
@@ -4554,15 +4591,15 @@ function drawPositions(ctx,W,H){
   ctx.stroke();ctx.setLineDash([]);
   if(idx===selIdx){
    if(d.posLabels!==false){
-    posPill(ctx,[`Stop: ${fmt(c.stopDist,dec)} (${c.stopPct.toFixed(3)}%) ${fmt(c.stopTicks,1)}, Amount: ${posFmtAmt(c.stopAmount)}`],
+    posPill(ctx,[`Stop: ${fmt(c.stopDist,dec)} (${c.stopPct.toFixed(3)}%) ${fmt(c.stopPips,1)} ${c.spec.unit}, Amount: ${posFmtAmt(c.stopAmount)}`],
      g.x1,g.yS+(g.yS<g.yE?-26:4),pending?"#9aa0ae":"#f23645",W);
     if(pending)posPill(ctx,[`Pending entry \u00b7 ${fmt(entry,dec)}`,
-     `Qty: ${fmt(qty,0)} \u00b7 Risk/reward ratio: ${posTrim(rr,2)}`],
+     `Qty: ${fmt(qty,2)} lots \u00b7 Risk/reward ratio: ${posTrim(rr,2)}`],
      g.x1,g.yE-4,"#787b86",W);
-    else posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,0)}`,
+    else posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,2)} lots`,
      `Risk/reward ratio: ${posTrim(rr,2)}`],
      g.x1,g.yE-4,pnl>=0?"#089981":"#f23645",W);
-    posPill(ctx,[`Target: ${fmt(c.targetDist,dec)} (${c.targetPct.toFixed(3)}%) ${fmt(c.targetTicks,1)}, Amount: ${posFmtAmt(c.targetAmount)}`],
+    posPill(ctx,[`Target: ${fmt(c.targetDist,dec)} (${c.targetPct.toFixed(3)}%) ${fmt(c.targetPips,1)} ${c.spec.unit}, Amount: ${posFmtAmt(c.targetAmount)}`],
      g.x1,g.yT+(g.yT<g.yE?-26:4),pending?"#9aa0ae":"#089981",W)}
    for(const h of handlePoints(d)){
     if(h.x==null||h.y==null)continue;
@@ -4617,7 +4654,7 @@ openDrawingSettings=function(){const d=selDrawing();
  const dec=MARKETS[S.market].dec,dir=d.type==="longpos"?1:-1;
  const cur=d.posClosed?d.posClosed.price:(lastPrice()||d.pts[0].price);
  const c=posCalc(dir,d.pts[0].price,d.pts[1].price,
-  (d.pts[2]||d.pts[1]).price,d.riskAmt,cur,posTickSize(S.market));
+  (d.pts[2]||d.pts[1]).price,d.riskAmt,cur,posSpec(S.market,d.contractSize));
  const fld=(id,label,val)=>`<div class="alertfield"><label>${label}</label>
   <input type="number" step="any" id="${id}" value="${val}"></div>`;
  openSheet(sheetHead(toolLabel(d.type)+" settings")+
@@ -4626,10 +4663,12 @@ openDrawingSettings=function(){const d=selDrawing();
   fld("psTarget","Target price",fmt((d.pts[2]||d.pts[1]).price,dec).replace(/,/g,""))+
   fld("psAcct","Account balance ($)",d.acct||posDefaultAcct())+
   fld("psRiskPct","Risk %",d.riskPct||S.replay.riskPct||1)+
-  fld("psRiskAmt","Risk amount ($) — Qty = Amount / stop distance",d.riskAmt)+
-  `<div class="note">Qty ${fmt(c.qty,0)} · Risk/reward ${posTrim(c.rr,2)} · `+
+  fld("psRiskAmt","Risk amount ($) — lots = Amount / (stop distance \u00d7 contract)",d.riskAmt)+
+  fld("psContract","Contract size (units per 1 lot)",d.contractSize||c.spec.contract)+
+  `<div class="note">Qty ${fmt(c.qty,2)} lots · Risk/reward ${posTrim(c.rr,2)} · `+
   `${d.posClosed?"Closed":posIsPending(d)?"Pending entry":"Open"}${posIsPending(d)?"":" PnL "+posFmtPnl(d.posClosed?d.posClosed.pnl:c.pnl)} · `+
-  `Stop ${fmt(c.stopTicks,1)} ticks · Target ${fmt(c.targetTicks,1)} ticks. `+
+  `Stop ${fmt(c.stopPips,1)} ${c.spec.unit} · Target ${fmt(c.targetPips,1)} ${c.spec.unit} · `+
+  `1 ${c.spec.unit==="pips"?"pip":"point"} = $${fmt(c.pipValue,2)}/lot · contract ${fmt(c.spec.contract,0)} units/lot. `+
   `Editing account/risk % recalculates the risk amount unless you also `+
   `edit the amount directly.</div>`+
   `<label class="chk"><input type="checkbox" id="psLabels" ${d.posLabels!==false?"checked":""}> Show labels</label>
@@ -4654,6 +4693,8 @@ function applyPosSettings(){const d=selDrawing();if(!d)return;
  if(acct>0)d.acct=acct;if(pct>0)d.riskPct=pct;
  if(amt>0&&Math.abs(amt-d.riskAmt)>1e-9)d.riskAmt=amt;
  else if(acctChanged)d.riskAmt=Math.max(.01,acct*pct/100);
+ const contract=+$("psContract").value;
+ if(contract>0)d.contractSize=contract;else delete d.contractSize;
  d.posLabels=$("psLabels").checked;
  d.posFade=$("psFade").checked;
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
@@ -4723,8 +4764,12 @@ function aiBiasScore(x){let s=0;const why=[];
  return{score:Math.max(-100,Math.min(100,Math.round(s))),why}}
 function aiPlanCalc(dir,entry,sl,tp){const risk=Math.abs(entry-sl),rew=Math.abs(tp-entry);
  return{risk,reward:rew,rr:risk?rew/risk:0}}
-function aiSizing(balance,riskPct,entry,stop){const riskAmt=balance*riskPct/100,dist=Math.abs(entry-stop);
- return{riskAmt,dist,qty:dist?riskAmt/dist:0}}
+function aiSizing(balance,riskPct,entry,stop,market){
+ const riskAmt=balance*riskPct/100,dist=Math.abs(entry-stop);
+ const spec=posSpec(market||S.market),moveVal=posMoveValue(spec,entry);
+ return{riskAmt,dist,spec,moveVal,pips:dist/spec.pip,
+  pipValue:posPipValue(spec,entry),
+  qty:dist?riskAmt/(dist*moveVal):0}}
 function aiContext(){const c=visibleCandles().slice(-300),m=MARKETS[S.market];
  if(c.length<30)return null;
  const closes=c.map(b=>b.close),price=closes[closes.length-1],last=c[c.length-1];
@@ -4772,7 +4817,7 @@ function aiPlan(ctx){const dir=ctx.bias.score>=15?1:ctx.bias.score<=-15?-1:0;
  const tp=levelTp||entry+dir*risk*2.5;
  const calc=aiPlanCalc(dir,entry,sl,tp);
  const bal=S.replay.balance||100,riskPct=S.replay.riskPct||1;
- const size=aiSizing(bal,riskPct,entry,sl);
+ const size=aiSizing(bal,riskPct,entry,sl,S.market);
  return{dir,entry,sl,tp,why,...calc,balance:bal,riskPct,...size,dec}}
 function aiIntent(q){const t=" "+q.toLowerCase()+" ";
  if(/position size|sizing|how much.*risk|lot size|qty/.test(t))return"sizing";
@@ -4803,7 +4848,7 @@ function aiReply(q){const ctx=aiContext(),intent=aiIntent(q);
  const reasons=ctx.bias.why.slice(0,5).map(w=>"• "+w).join("\n");
  const levelsTxt=`Resistance above: ${ctx.res.slice(0,3).map(F).join(" · ")||"—"}\nSupport below: ${ctx.sup.slice(0,3).map(F).join(" · ")||"—"}`+
   (ctx.fvg.length?`\nFVG zone: ${ctx.fvg.map(f=>F(f.lo)+"–"+F(f.hi)).join(" · ")}`:"");
- const planTxt=plan?`${plan.dir>0?"LONG":"SHORT"} plan (${plan.why}):\nEntry ${F(plan.entry)} · SL ${F(plan.sl)} · TP ${F(plan.tp)}\nR:R 1:${plan.rr.toFixed(2)} · risk $${plan.riskAmt.toFixed(2)} (${plan.riskPct}% of $${plan.balance}) · qty ${fmt(plan.qty,4)}\nWait for price to come to entry and confirm (sweep/rejection) — a plan is not a signal.`:
+ const planTxt=plan?`${plan.dir>0?"LONG":"SHORT"} plan (${plan.why}):\nEntry ${F(plan.entry)} · SL ${F(plan.sl)} · TP ${F(plan.tp)}\nR:R 1:${plan.rr.toFixed(2)} · risk $${plan.riskAmt.toFixed(2)} (${plan.riskPct}% of $${plan.balance}) · qty ${fmt(plan.qty,2)} lots\nWait for price to come to entry and confirm (sweep/rejection) — a plan is not a signal.`:
   "No clean plan right now — bias is neutral. Better: wait for a sweep of "+(ctx.sup[0]?F(ctx.sup[0]):"support")+" or "+(ctx.res[0]?F(ctx.res[0]):"resistance")+", then a BOS + FVG in that direction. No trade is a position.";
  switch(intent){
   case"hello":return{text:`${aiPick(["Hey Shammas.","Salam Shammas.","Hello."],seed)} I'm reading ${m.label} ${tf} live. Ask me to analyze, long or short, key levels, or a trade plan.`,actions:acts};
@@ -4826,8 +4871,8 @@ function aiReply(q){const ctx=aiContext(),intent=aiIntent(q);
    let entry=plan?plan.entry:ctx.price,stop=plan?plan.sl:ctx.price-ctx.atr;
    const prices=nums.filter(n=>Math.abs(n-ctx.price)/ctx.price<0.2);
    if(prices.length>=2){entry=prices[0];stop=prices[1]}
-   const sz=aiSizing(bal,pct,entry,stop);
-   return{text:`Position sizing: balance $${fmt(bal)} · risk ${pct}% = $${sz.riskAmt.toFixed(2)}\nEntry ${F(entry)} · Stop ${F(stop)} · distance ${F(sz.dist)}\nQty = ${sz.riskAmt.toFixed(2)} / ${F(sz.dist)} = ${fmt(sz.qty,4)} units.\nTell me your own numbers like "size 500 balance 1% entry ${F(ctx.price)} stop ${F(ctx.price-ctx.atr)}".`,actions:acts}}
+   const sz=aiSizing(bal,pct,entry,stop,S.market);
+   return{text:`Position sizing: balance $${fmt(bal)} · risk ${pct}% = $${sz.riskAmt.toFixed(2)}\nEntry ${F(entry)} · Stop ${F(stop)} · distance ${F(sz.dist)}\nStop distance ${fmt(sz.pips,1)} ${sz.spec.unit} · 1 ${sz.spec.unit==="pips"?"pip":"point"} = $${fmt(sz.pipValue,2)}/lot · contract ${fmt(sz.spec.contract,0)} units/lot.\nQty = $${sz.riskAmt.toFixed(2)} / (${F(sz.dist)} \u00d7 ${fmt(sz.moveVal,0)}) = ${fmt(sz.qty,2)} lots.\nTell me your own numbers like "size 500 balance 1% entry ${F(ctx.price)} stop ${F(ctx.price-ctx.atr)}".`,actions:acts}}
   case"backtest":return{text:`Test it before trusting it: Bar replay (blind random start = no hindsight) for manual practice, or Strategy Tester for SMC Sweep + FVG 3R / Trend A/A+ numbers. Grade A/A+ only, 1% risk, SL-first on same candle.`,actions:[{label:"Open replay",fn:"closeSheets();startReplay()"},{label:"Run backtest",fn:"closeSheets();toggleTester()"}]};
   case"drawing":return{text:`Drawings: pencil button → star favorites → show on chart. Trendline/Fib/Rectangle extend into future whitespace; tap a drawing to select, drag blue handles, hold body to move it. Long/Short position shows PnL/Qty/RR live. I can draw S/R levels for you:`,actions:acts};
   case"alert":{const lvl=ctx.bias.score>=0?(ctx.res[0]||ctx.price+ctx.atr):(ctx.sup[0]||ctx.price-ctx.atr);
