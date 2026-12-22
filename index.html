@@ -601,6 +601,10 @@ input[type=range]{accent-color:#2962ff}
 #aiSend{width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:none;background:var(--blue);color:#fff;font-size:18px}
 #aiClear{border:none;background:transparent;color:var(--muted);font-size:13px;min-height:38px}
 @media(min-width:768px){#sidepanel.aichat{height:min(760px,92dvh)}}
+
+/* Market structure + Major S/R */
+#sidepanel select{width:100%;padding:12px 14px;border-radius:12px;font-size:15px;background:var(--panel);border:1px solid var(--hair);color:var(--text)}
+button.mini{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:7px 12px;font-weight:600;font-size:13px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -4925,6 +4929,307 @@ function aiPlanPosition(){const plan=AI.last&&AI.last.plan;if(!plan){toast("No c
   posEndTime:t+step*20,riskAmt:plan.riskAmt,acct:plan.balance,riskPct:plan.riskPct});
  saveDrawings();drawOverlay();closeSheets();
  toast((plan.dir>0?"Long":"Short")+" plan drawn · R:R 1:"+plan.rr.toFixed(2))}
+
+
+/* ============ Market structure + Major S/R (Analysis) ============ */
+const MSR_DEF={ms:{on:false,labels:true,strength:0},sr:{on:false,labels:true,max:3,round:false,strength:0}};
+let MSR=JSON.parse(JSON.stringify(MSR_DEF));
+try{const _m=JSON.parse(localStorage.getItem("tc_structure_sr")||"null");
+ if(_m)for(const k of["ms","sr"])if(_m[k])Object.assign(MSR[k],_m[k])}catch(e){}
+function saveMSR(){try{localStorage.setItem("tc_structure_sr",JSON.stringify(MSR))}catch(e){}}
+function msStrength(){return MSR.ms.strength>0?MSR.ms.strength:(S.tf<=300?2:S.tf<=3600?3:5)}
+function srStrength(){return MSR.sr.strength>0?MSR.sr.strength:msStrength()}
+/*MSRPURE*/
+function msSwings(c,strength){
+ const k=Math.max(1,strength|0),out=[];
+ for(let i=k;i<c.length-k;i++){
+  let hi=true,lo=true;
+  for(let j=1;j<=k;j++){
+   if(!(c[i].high>c[i-j].high&&c[i].high>=c[i+j].high))hi=false;
+   if(!(c[i].low<c[i-j].low&&c[i].low<=c[i+j].low))lo=false}
+  if(hi)out.push({i,time:c[i].time,price:c[i].high,kind:"H",confirmedAt:i+k});
+  if(lo)out.push({i,time:c[i].time,price:c[i].low,kind:"L",confirmedAt:i+k})}
+ return out.sort((a,b)=>a.i-b.i)}
+function msClassify(swings){
+ let lastH=null,lastL=null;
+ return swings.map(s=>{let label;
+  if(s.kind==="H"){label=lastH==null?"H":s.price>lastH?"HH":"LH";lastH=s.price}
+  else{label=lastL==null?"L":s.price>lastL?"HL":"LL";lastL=s.price}
+  return{...s,label}})}
+function msStructure(c,strength){
+ const swings=msClassify(msSwings(c,strength)),events=[];
+ let trend=0,activeH=null,activeL=null,si=0;
+ for(let i=0;i<c.length;i++){
+  while(si<swings.length&&swings[si].confirmedAt<=i){
+   const s=swings[si++];
+   if(s.kind==="H")activeH=s;else activeL=s}
+  const close=c[i].close;
+  if(activeH&&close>activeH.price){
+   events.push({i,time:c[i].time,dir:1,type:trend===-1?"CHoCH":"BOS",
+    price:activeH.price,swingTime:activeH.time,swingI:activeH.i});
+   trend=1;activeH=null}
+  else if(activeL&&close<activeL.price){
+   events.push({i,time:c[i].time,dir:-1,type:trend===1?"CHoCH":"BOS",
+    price:activeL.price,swingTime:activeL.time,swingI:activeL.i});
+   trend=-1;activeL=null}}
+ return{swings,events,trend}}
+function srCluster(points,atr,price,maxEach){
+ const tol=Math.max((atr||0)*0.35,Math.abs(price||0)*0.0005,1e-9);
+ const pts=[...points].sort((a,b)=>a.price-b.price),clusters=[];
+ for(const p of pts){
+  const last=clusters[clusters.length-1];
+  if(last&&Math.abs(p.price-last.center)<=tol){
+   last.pts.push(p);
+   last.center=last.pts.reduce((s,x)=>s+x.price,0)/last.pts.length;
+   last.lo=Math.min(last.lo,p.price);last.hi=Math.max(last.hi,p.price);
+   last.lastI=Math.max(last.lastI,p.i||0)}
+  else clusters.push({center:p.price,lo:p.price,hi:p.price,pts:[p],lastI:p.i||0})}
+ const total=Math.max(1,...points.map(p=>p.i||0));
+ const zones=clusters.map(z=>({price:z.center,lo:z.lo-tol/2,hi:z.hi+tol/2,
+  touches:z.pts.length,firstTime:Math.min(...z.pts.map(p=>p.time)),
+  lastTime:Math.max(...z.pts.map(p=>p.time)),
+  score:z.pts.length+(z.lastI/total)*0.9,
+  side:z.center>=price?"resistance":"support"}));
+ const pick=side=>zones.filter(z=>z.side===side)
+  .sort((a,b)=>b.score-a.score||Math.abs(a.price-price)-Math.abs(b.price-price))
+  .slice(0,Math.max(1,maxEach|0||3))
+  .sort((a,b)=>Math.abs(a.price-price)-Math.abs(b.price-price));
+ return{support:pick("support"),resistance:pick("resistance"),tol}}
+function srDayKey(t){return new Intl.DateTimeFormat("en-CA",
+ {timeZone:"Asia/Qatar",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t*1000))}
+function srWeekKey(t){const d=new Date(srDayKey(t)+"T12:00:00Z");
+ const dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow);
+ return d.toISOString().slice(0,10)}
+function srPrevLevels(c){
+ if(!c||!c.length)return[];
+ const lastDay=srDayKey(c[c.length-1].time),lastWeek=srWeekKey(c[c.length-1].time);
+ const days={},weeks={};
+ for(const b of c){
+  const dk=srDayKey(b.time),wk=srWeekKey(b.time);
+  for(const[g,k]of[[days,dk],[weeks,wk]]){
+   if(!g[k])g[k]={high:b.high,low:b.low,time:b.time};
+   else{g[k].high=Math.max(g[k].high,b.high);g[k].low=Math.min(g[k].low,b.low)}}}
+ const out=[],pd=Object.keys(days).filter(k=>k<lastDay).sort().pop(),
+  pw=Object.keys(weeks).filter(k=>k<lastWeek).sort().pop();
+ if(pd){out.push({price:days[pd].high,label:"Prev day high",kind:"pdh",time:days[pd].time});
+  out.push({price:days[pd].low,label:"Prev day low",kind:"pdl",time:days[pd].time})}
+ if(pw){out.push({price:weeks[pw].high,label:"Prev week high",kind:"pwh",time:weeks[pw].time});
+  out.push({price:weeks[pw].low,label:"Prev week low",kind:"pwl",time:weeks[pw].time})}
+ return out}
+function srRoundStep(market,price){
+ const steps={gold:10,nasdaq:100,spx:50,btcusd:1000,ethusd:100,usdjpy:.5};
+ if(steps[market])return steps[market];
+ return price<2?.005:.01}
+function srRoundLevels(market,price){
+ const step=srRoundStep(market,price),base=Math.floor(price/step)*step,out=[];
+ for(const m of[-1,0,1,2]){const p=+(base+m*step).toFixed(8);
+  if(p>0&&Math.abs(p-price)>step*0.02)out.push({price:p,label:"Round "+p,kind:"round"})}
+ return out.sort((a,b)=>Math.abs(a.price-price)-Math.abs(b.price-price)).slice(0,3)}
+/*ENDMSRPURE*/
+function msrCandles(){const c=visibleCandles();
+ /* live: exclude forming candle so swings/BOS never repaint; replay bars are revealed closed */
+ return S.replay.on?c:c.slice(0,-1)}
+let _msrCache={key:"",val:null};
+function msrCompute(){
+ const c=msrCandles(),price=c.length?c[c.length-1].close:(lastPrice()||0);
+ const key=[S.market,S.tf,c.length,c.length?c[c.length-1].time:0,
+  MSR.ms.strength,MSR.sr.strength,MSR.sr.max,MSR.sr.round,S.replay.on?S.replay.idx:-1].join("|");
+ if(_msrCache.key===key&&_msrCache.val)return _msrCache.val;
+ const atrA=atrArr(c,14),atr=atrA.filter(v=>v!=null).pop()||price*0.001;
+ const structure=msStructure(c,msStrength());
+ const srSwings=msSwings(c,srStrength());
+ const clustered=srCluster(srSwings,atr,price,MSR.sr.max);
+ const val={c,price,atr,structure,sr:clustered,
+  prev:srPrevLevels(c),round:MSR.sr.round?srRoundLevels(S.market,price):[]};
+ _msrCache={key,val};return val}
+function msrPill(ctx,txt,x,y,bg,align){
+ ctx.font="600 10.5px -apple-system,'SF Pro Text',Roboto,sans-serif";
+ const w=ctx.measureText(txt).width+12;
+ if(align==="center")x-=w/2;if(align==="right")x-=w;
+ x=Math.max(2,Math.min(x,ctx.canvas.width/devicePixelRatio-w-74));
+ y=Math.max(12,Math.min(y,ctx.canvas.height/devicePixelRatio-12));
+ ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x,y-9,w,18,9);ctx.fill();
+ ctx.fillStyle="#fff";ctx.fillText(txt,x+6,y+3.5);return w}
+function drawMSR(){
+ if(!MSR.ms.on){const ch=$("msChip");if(ch)ch.remove()}
+ if(!MSR.sr.on){const ch=$("srChip");if(ch)ch.remove()}
+ if(!MSR.ms.on&&!MSR.sr.on)return
+ const o=$("overlay");if(!o)return;const ctx=o.getContext("2d");if(!ctx)return;
+ const W=o.width/devicePixelRatio,H=o.height/devicePixelRatio,dec=MARKETS[S.market].dec;
+ const data=msrCompute(),xRight=SP.position==="left"?W:W-72;
+ ctx.save();ctx.setLineDash([]);
+ /* Major S/R zones first (under structure) */
+ if(MSR.sr.on){
+  const drawZone=(z,isRes)=>{
+   const y1=candleSeries.priceToCoordinate(z.hi),y2=candleSeries.priceToCoordinate(z.lo),
+    yc=candleSeries.priceToCoordinate(z.price);
+   if(yc==null)return;
+   const x1=Math.max(0,(timeToX(z.firstTime)??0));
+   ctx.fillStyle=isRes?"rgba(242,54,69,.10)":"rgba(8,153,129,.10)";
+   if(y1!=null&&y2!=null)ctx.fillRect(x1,Math.min(y1,y2),xRight-x1,Math.max(3,Math.abs(y2-y1)));
+   ctx.strokeStyle=isRes?"rgba(242,54,69,.75)":"rgba(8,153,129,.75)";ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.moveTo(x1,yc);ctx.lineTo(xRight,yc);ctx.stroke();
+   if(MSR.sr.labels)msrPill(ctx,
+    `${isRes?"Major Resistance":"Major Support"} ${fmt(z.price,dec)} · ${z.touches} touch${z.touches===1?"":"es"}`,
+    xRight-4,yc-13,isRes?"rgba(242,54,69,.92)":"rgba(8,153,129,.92)","right")};
+  data.sr.resistance.forEach(z=>drawZone(z,true));
+  data.sr.support.forEach(z=>drawZone(z,false));
+  for(const lv of data.prev){
+   const y=candleSeries.priceToCoordinate(lv.price);if(y==null)continue;
+   ctx.strokeStyle="rgba(120,123,134,.8)";ctx.lineWidth=1;ctx.setLineDash([2,4]);
+   ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(xRight,y);ctx.stroke();ctx.setLineDash([]);
+   if(MSR.sr.labels)msrPill(ctx,`${lv.label} ${fmt(lv.price,dec)}`,6,y-12,"rgba(67,70,81,.92)")}
+  for(const lv of data.round){
+   const y=candleSeries.priceToCoordinate(lv.price);if(y==null)continue;
+   ctx.strokeStyle="rgba(41,98,255,.45)";ctx.lineWidth=1;ctx.setLineDash([1,5]);
+   ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(xRight,y);ctx.stroke();ctx.setLineDash([]);
+   if(MSR.sr.labels)msrPill(ctx,fmt(lv.price,dec),6,y-12,"rgba(41,98,255,.85)")}}
+ /* Market structure */
+ if(MSR.ms.on){
+  const swings=data.structure.swings.slice(-12);
+  const pts=swings.map(s=>({s,x:timeToX(s.time),y:candleSeries.priceToCoordinate(s.price)}))
+   .filter(p=>p.x!=null&&p.y!=null&&p.x>-40&&p.x<W+40);
+  if(pts.length>1){ctx.strokeStyle="rgba(120,123,134,.45)";ctx.lineWidth=1;
+   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
+  for(const p of pts){
+   const bull=p.s.label==="HH"||p.s.label==="HL",bear=p.s.label==="LH"||p.s.label==="LL";
+   const col=bull?"#089981":bear?"#f23645":"#787b86";
+   ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();
+   if(MSR.ms.labels)msrPill(ctx,p.s.label,p.x,p.s.kind==="H"?p.y-16:p.y+16,col,"center")}
+  for(const ev of data.structure.events.slice(-6)){
+   const x1=timeToX(ev.swingTime),x2=timeToX(ev.time),
+    y=candleSeries.priceToCoordinate(ev.price);
+   if(x1==null||x2==null||y==null||x2<-40||x1>W+40)continue;
+   const col=ev.dir>0?"#089981":"#f23645";
+   ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.setLineDash([5,4]);
+   ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(Math.min(xRight,x2),y);ctx.stroke();
+   ctx.setLineDash([]);
+   if(MSR.ms.labels)msrPill(ctx,ev.type,(Math.max(0,x1)+Math.min(xRight,x2))/2,
+    y+(ev.dir>0?-14:14),col,"center")}}
+ ctx.restore();
+ /* legend chip */
+ const legend=$("indLegend");
+ if(legend&&MSR.ms.on&&!$("msChip")){
+  const trend=data.structure.trend;
+  legend.insertAdjacentHTML("beforeend",
+   `<div class="il" id="msChip" style="color:${trend>0?"#089981":trend<0?"#f23645":"#787b86"}">Structure${trend>0?" · Bullish":trend<0?" · Bearish":" · Range"}</div>`)}
+ if(legend&&MSR.sr.on&&!$("srChip"))
+  legend.insertAdjacentHTML("beforeend",
+   `<div class="il" id="srChip" style="color:#787b86">Major S/R · ${data.sr.support.length+data.sr.resistance.length} zones</div>`)}
+const _drawOverlayMSR=drawOverlay;
+drawOverlay=function(){_drawOverlayMSR();try{drawMSR()}catch(e){}};
+function setMS(on,keepSheet){MSR.ms.on=!!on;saveMSR();_msrCache.key="";drawOverlay();
+ if(keepSheet)openStructure();toast("Market structure "+(on?"on":"off"))}
+function setSR(on,keepSheet){MSR.sr.on=!!on;saveMSR();_msrCache.key="";drawOverlay();
+ if(keepSheet)openMajorSR();toast("Major S/R levels "+(on?"on":"off"))}
+function msrSet(path,val){const[a,b]=path.split(".");MSR[a][b]=val;saveMSR();_msrCache.key="";drawOverlay()}
+function openStructure(){
+ const d=msrCompute(),st=d.structure,dec=MARKETS[S.market].dec;
+ const lastEv=st.events[st.events.length-1];
+ openSheet(sheetHead("Market structure")+
+ `<div class="switchrow"><span>Draw market structure</span>
+   <input type="checkbox" ${MSR.ms.on?"checked":""} onchange="setMS(this.checked,true)"></div>
+  <div class="note">Swing highs/lows with HH · HL · LH · LL labels, BOS and CHoCH breaks. A swing is drawn only after ${msStrength()} confirming bars — no lookahead, replay-safe.</div>
+  <div class="grid">
+   <div class="stat"><b>${st.trend>0?"Bullish":st.trend<0?"Bearish":"Range"}</b><span>Structure trend</span></div>
+   <div class="stat"><b>${lastEv?lastEv.type+" "+fmt(lastEv.price,dec):"—"}</b><span>Last break</span></div>
+  </div>
+  <label>Sensitivity (swing strength)</label>
+  <select onchange="msrSet('ms.strength',+this.value);openStructure()">
+   ${[[0,"Auto ("+msStrength()+" bars)"],[2,"2 bars · sensitive"],[3,"3 bars"],[5,"5 bars · major swings"],[8,"8 bars · very major"]]
+    .map(([v,l])=>`<option value="${v}" ${MSR.ms.strength===v?"selected":""}>${l}</option>`).join("")}
+  </select>
+  <div class="switchrow"><span>Show labels</span>
+   <input type="checkbox" ${MSR.ms.labels?"checked":""} onchange="msrSet('ms.labels',this.checked)"></div>
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px;margin-top:12px"
+   onclick="closeSheets();showView('chart')">${MSR.ms.on?"View on chart":"Turn on above, then view chart"}</button>`);
+ $("sidepanel").dataset.kind="structure"}
+function srLevelRow(lv,isRes){
+ const d=msrCompute(),dec=MARKETS[S.market].dec,spec=posSpec(S.market);
+ const dist=Math.abs(lv.price-d.price),pips=dist/spec.pip,
+  pct=d.price?dist/d.price*100:0;
+ const title=lv.label||((isRes?"Major Resistance":"Major Support")+" "+fmt(lv.price,dec));
+ const sub=lv.touches?`${lv.touches} touch${lv.touches===1?"":"es"} · `:"";
+ return `<div class="wrow" style="padding:12px 4px">
+  <div class="mid"><div class="sym" style="font-size:16px;color:${isRes?"#f23645":"#089981"}">${title}</div>
+  <div class="nm" style="font-size:13px">${sub}${fmt(pips,1)} ${spec.unit} away · ${pct.toFixed(2)}%</div></div>
+  <button class="mini" onclick="srAlert(${lv.price})">Alert</button>
+  <button class="mini" onclick="srDrawLine(${lv.price})">Draw line</button></div>`}
+function openMajorSR(){
+ const d=msrCompute(),dec=MARKETS[S.market].dec;
+ const rows=[
+  ...d.sr.resistance.map(z=>srLevelRow(z,true)),
+  ...d.prev.map(lv=>srLevelRow(lv,lv.price>=d.price)),
+  ...d.round.map(lv=>srLevelRow(lv,lv.price>=d.price)),
+  ...d.sr.support.map(z=>srLevelRow(z,false))];
+ openSheet(sheetHead("Major support & resistance")+
+ `<div class="switchrow"><span>Draw major S/R levels</span>
+   <input type="checkbox" ${MSR.sr.on?"checked":""} onchange="setSR(this.checked,true)"></div>
+  <div class="note">Swing highs/lows clustered into zones (ATR tolerance ${fmt(d.sr.tol,dec)}), ranked by touches and recency. Zones extend into future whitespace. Previous day/week high-low included.</div>
+  <label>Max major levels each side</label>
+  <select onchange="msrSet('sr.max',+this.value);openMajorSR()">
+   ${[2,3,4,5].map(v=>`<option value="${v}" ${MSR.sr.max===v?"selected":""}>${v} support + ${v} resistance</option>`).join("")}
+  </select>
+  <label>Sensitivity (swing strength)</label>
+  <select onchange="msrSet('sr.strength',+this.value);openMajorSR()">
+   ${[[0,"Auto ("+srStrength()+" bars)"],[2,"2 bars · sensitive"],[3,"3 bars"],[5,"5 bars · major swings"],[8,"8 bars · very major"]]
+    .map(([v,l])=>`<option value="${v}" ${MSR.sr.strength===v?"selected":""}>${l}</option>`).join("")}
+  </select>
+  <div class="switchrow"><span>Show labels</span>
+   <input type="checkbox" ${MSR.sr.labels?"checked":""} onchange="msrSet('sr.labels',this.checked)"></div>
+  <div class="switchrow"><span>Round numbers near price</span>
+   <input type="checkbox" ${MSR.sr.round?"checked":""} onchange="msrSet('sr.round',this.checked);openMajorSR()"></div>
+  <h3>Levels · ${MARKETS[S.market].label} ${fmt(d.price,dec)}</h3>
+  ${rows.length?rows.join(""):`<div class="empty"><b>No levels yet</b>Let more candles load, then reopen.</div>`}
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px;margin-top:12px"
+   onclick="closeSheets();showView('chart')">View on chart</button>`);
+ $("sidepanel").dataset.kind="majorsr"}
+function srAlert(price){pushAlert(price,"crossing",false);closeSheets();
+ toast("Alert created at "+fmt(price,MARKETS[S.market].dec))}
+function srDrawLine(price){
+ const list=S.drawings[S.market]=S.drawings[S.market]||[];
+ const c=visibleCandles(),t=c.length?c[c.length-1].time:Math.floor(Date.now()/1000);
+ if(!list.some(x=>x.type==="horizontal"&&Math.abs(x.pts[0].price-price)<1e-9))
+  list.push({type:"horizontal",pts:[{time:t,price}]});
+ saveDrawings();drawOverlay();closeSheets();showView("chart");
+ toast("Level line drawn at "+fmt(price,MARKETS[S.market].dec))}
+/* Analysis hub cards */
+const _openAnalysisMSR=openAnalysis;
+openAnalysis=function(){_openAnalysisMSR();
+ const p=$("sidepanel");if(!p||$("msrHub"))return;
+ const html=`<div id="msrHub"><h3>Structure &amp; levels</h3><div class="cardgrid2">
+   <button class="toolcard${MSR.ms.on?" active":""}" onclick="openStructure()">
+    <svg viewBox="0 0 24 24">${HICO.tester}</svg>Market structure${MSR.ms.on?" · On":""}</button>
+   <button class="toolcard${MSR.sr.on?" active":""}" onclick="openMajorSR()">
+    <svg viewBox="0 0 24 24">${HICO.lines}</svg>Major S/R levels${MSR.sr.on?" · On":""}</button>
+  </div></div>`;
+ const pro=[...p.querySelectorAll("h3")].find(h=>h.textContent.trim()==="Pro");
+ if(pro)pro.insertAdjacentHTML("beforebegin",html);
+ else p.insertAdjacentHTML("beforeend",html)};
+/* AI Analyst: quick prompts + intents */
+const _openAIMSR=openAI;
+openAI=function(){_openAIMSR();
+ const chips=$("aichips");
+ if(chips&&!$("aiChipMS"))chips.insertAdjacentHTML("beforeend",
+  `<button id="aiChipMS" onclick="aiAsk('Market structure')">Market structure</button>
+   <button onclick="aiAsk('Major support and resistance')">Major S/R</button>`)};
+const _aiReplyMSR=aiReply;
+aiReply=function(q){
+ const t=q.toLowerCase(),dec=MARKETS[S.market].dec;
+ if(/market structure|structure|bos|choch|hh|hl|lh|ll/.test(t)&&!/support|resistance/.test(t)){
+  if(!MSR.ms.on){MSR.ms.on=true;saveMSR();_msrCache.key="";drawOverlay()}
+  const d=msrCompute(),st=d.structure,lastEv=st.events[st.events.length-1];
+  const swings=st.swings.slice(-6).map(s=>s.label+" "+fmt(s.price,dec)).join(" · ");
+  return{text:`Market structure is ON on your chart.\nTrend: ${st.trend>0?"bullish":st.trend<0?"bearish":"range"} · last swings: ${swings||"—"}\n${lastEv?`Last break: ${lastEv.type} ${lastEv.dir>0?"up":"down"} through ${fmt(lastEv.price,dec)}.`:"No BOS/CHoCH break yet."}\nSwings confirm after ${msStrength()} bars, so labels never repaint from future data.`,
+   actions:[{label:"Structure settings",fn:"openStructure()"},{label:"Major S/R levels",fn:"openMajorSR()"}]}}
+ if(/major.*(support|resistance|s\/r)|major s\/r/.test(t)){
+  if(!MSR.sr.on){MSR.sr.on=true;saveMSR();_msrCache.key="";drawOverlay()}
+  const d=msrCompute();
+  const fmtZ=(z,r)=>`${r?"Resistance":"Support"} ${fmt(z.price,dec)} (${z.touches} touches)`;
+  return{text:`Major S/R levels are ON on your chart.\n${d.sr.resistance.map(z=>fmtZ(z,true)).join("\n")||"No major resistance clustered yet."}\n${d.sr.support.map(z=>fmtZ(z,false)).join("\n")||"No major support clustered yet."}\n${d.prev.map(l=>l.label+" "+fmt(l.price,dec)).join(" · ")}`,
+   actions:[{label:"S/R settings & levels",fn:"openMajorSR()"},{label:"Market structure",fn:"openStructure()"}]}}
+ return _aiReplyMSR(q)};
+if(MSR.ms.on||MSR.sr.on)setTimeout(drawOverlay,600);
 
 </script>
 </body>
