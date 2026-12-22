@@ -78,6 +78,8 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #feedState{display:none;font-size:10px;font-weight:700;letter-spacing:.6px;color:#f5a623}
 #legend .indchip{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;margin-top:9px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:3px 11px;font-size:14px;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;transition:transform .15s ease}
 #backBtn{position:absolute;top:12px;right:12px;z-index:5}
+#barCounter{flex:0 0 auto;display:inline-flex;min-width:34px;height:34px;border-radius:999px;padding:2.5px;background:conic-gradient(var(--blue) calc(var(--bcprog,0)*1turn),var(--border) 0);pointer-events:none}
+#barCounterIn{flex:1;display:flex;align-items:center;justify-content:center;min-width:29px;padding:0 5px;border-radius:999px;background:var(--panel);color:var(--text);font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
 #countdown{position:absolute;right:2px;z-index:4;font-size:12px;font-weight:500;color:var(--muted);width:66px;text-align:center;pointer-events:none;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;display:none}
 #gotoRT{position:absolute;right:14px;bottom:96px;z-index:5;display:none;background:var(--panel);color:var(--text);border-radius:18px;box-shadow:var(--shadow);border:none;padding:9px 14px}
 #undoBtn{position:absolute;left:14px;bottom:96px;z-index:5;display:none}
@@ -183,7 +185,7 @@ body.blind-replay #watchPanel{display:none}
 .switchrow{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 4px;font-size:16px}
 .switchrow input{width:52px;height:30px;accent-color:#34c759}
 @media(min-width:768px){
- #sheetBackdrop{display:none}
+ #sheetBackdrop{background:transparent}
  .sheet{left:auto;right:18px;width:520px;max-width:calc(100vw - 36px);bottom:18px;border-radius:24px}
  #bottomNav{display:none}
  #watchRows{padding-bottom:20px}
@@ -351,7 +353,7 @@ button,select,input{min-height:40px}
   <div id="chartwrap">
    <div id="watermark"></div><div id="chart"></div><canvas id="overlay"></canvas>
    <div id="legend">
-    <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
+    <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="barCounter" title="Bar counter"><span id="barCounterIn">--</span></span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
     <button class="indchip" id="indChip"><span>⌄</span><span id="indCount">0</span></button>
    </div>
    <button class="circlebtn" id="backBtn" aria-label="Back to watchlist">⌄</button>
@@ -398,7 +400,7 @@ button,select,input{min-height:40px}
  <button data-nav="brokers"><svg viewBox="0 0 24 24"><path d="M4 15l6-6 4 4 6-7"/><path d="M4 21h16"/></svg>Brokers</button>
  <button data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Settings</button>
 </nav>
-<div id="sheetBackdrop" onclick="closeSheets();if(!$('tester').classList.contains('hidden'))toggleTester()"></div>
+<div id="sheetBackdrop" onclick="closeAllSheets()"></div>
 <div id="tester" class="sheet hidden"></div>
 <div id="sidepanel" class="sheet hidden"></div>
 <div id="toast"></div>
@@ -734,6 +736,7 @@ function updateLegend(b){const m=MARKETS[S.market],blind=isBlind();
  $("symPillText").textContent=blindText(blind,m.label);
  $("pillTf").textContent=TFS[S.tf];
  $("indCount").textContent=Object.values(S.ind).filter(Boolean).length;
+ if(typeof updateBarCounter==="function")updateBarCounter();
  const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
  if(!b)return;
  const cd=$("countdown"),y=candleSeries.priceToCoordinate(b.close);
@@ -938,8 +941,26 @@ function setCandles(list,source){S.candles=list.filter(b=>b&&isFinite(b.close))
 let derivWS=null,derivEndpoint=0,derivRetry=null,reqSeq=1;const reqMap={};
 const DERIV_EPS=[{url:"wss://api.derivws.com/trading/v1/options/ws/public",key:"derivNew"},
  {url:"wss://ws.derivws.com/websockets/v3?app_id=1089",key:"derivOld"}];
-function derivSend(obj,cb){if(!derivWS||derivWS.readyState!==1)return;
- const id=reqSeq++;obj.req_id=id;if(cb)reqMap[id]=cb;derivWS.send(JSON.stringify(obj))}
+function derivSend(obj,cb){if(!derivWS||derivWS.readyState!==1)return false;
+ const id=reqSeq++;obj.req_id=id;if(cb)reqMap[id]=cb;
+ try{derivWS.send(JSON.stringify(obj));return true}catch(e){return false}}
+/* per-symbol subscription retry: transient errors never mark a row unavailable;
+   only after SUB_MAX_RETRIES exhausted is the exact error shown. Any tick clears it. */
+const SUB_RETRY_DELAYS=[2000,5000,15000,15000,15000],SUB_MAX_RETRIES=5;
+const subRetryDelay=attempt=>SUB_RETRY_DELAYS[Math.min(Math.max(attempt,1),SUB_MAX_RETRIES)-1];
+const subRetry={};
+function clearSubRetry(k){const r=subRetry[k];if(r&&r.timer)clearTimeout(r.timer);delete subRetry[k]}
+function clearAllSubRetries(){for(const k in subRetry)clearSubRetry(k)}
+function scheduleSubRetry(k,ep,errMsg){
+ const r=subRetry[k]||(subRetry[k]={attempt:0,timer:null});
+ if(r.timer)return; /* retry already pending */
+ r.attempt++;
+ if(r.attempt>SUB_MAX_RETRIES){delete subRetry[k];
+  if(!S.watch[k]){S.watchErr[k]=errMsg||"unavailable";renderWatch()}return}
+ r.timer=setTimeout(()=>{r.timer=null;
+  if(!derivWS||derivWS.readyState!==1)return; /* reconnect resubscribes all */
+  if(!derivSend({ticks:MARKETS[k][ep.key],subscribe:1}))
+   scheduleSubRetry(k,ep,errMsg)},subRetryDelay(r.attempt))}
 function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
  clearTimeout(derivRetry);S.feedState="connecting";setBadge();
  const ep=DERIV_EPS[derivEndpoint%2];let promoted=false,failed=false;
@@ -950,7 +971,7 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
  derivWS.onopen=()=>{const sym=MARKETS[S.market][ep.key];
   derivSend({ticks_history:sym,adjust_start_time:1,count:1000,end:"latest",start:1,
    style:"candles",granularity:S.tf},d=>{
-   if(d.error){S.watchErr[S.market]=d.error.message||d.error.code||"unavailable";renderWatch();
+   if(d.error){scheduleSubRetry(S.market,ep,d.error.message||d.error.code||"unavailable");renderWatch();
     if(/invalid|not found|symbol/i.test((d.error.code||"")+" "+(d.error.message||""))){
      S.feedState="fallback";setBadge();clearTimeout(deadline);
      showStatus(`<b>${MARKETS[S.market].label} unavailable</b><div class="note">Deriv rejected this symbol (${d.error.message||d.error.code}). No fake data is shown — pick another symbol.</div>`);
@@ -964,11 +985,11 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
   if(d.req_id&&reqMap[d.req_id]){const cb=reqMap[d.req_id];delete reqMap[d.req_id];cb(d);return}
   if(d.error&&d.echo_req&&d.echo_req.ticks){
    for(const k in MARKETS)if(MARKETS[k][ep.key]===d.echo_req.ticks){
-    S.watchErr[k]=d.error.message||d.error.code||"unavailable";renderWatch()}return}
+    scheduleSubRetry(k,ep,d.error.message||d.error.code||"unavailable");renderWatch()}return}
   if(d.msg_type==="tick"&&d.tick){const sym=d.tick.symbol;
    for(const k in MARKETS)if(MARKETS[k][ep.key]===sym){
     if(S.firstTick[k]==null)S.firstTick[k]=+d.tick.quote;
-    delete S.watchErr[k];
+    clearSubRetry(k);delete S.watchErr[k];
     S.watch[k]={price:+d.tick.quote,time:d.tick.epoch,
      bid:d.tick.bid!=null?+d.tick.bid:null,ask:d.tick.ask!=null?+d.tick.ask:null};renderWatch();
     checkAlerts(k,+d.tick.quote);
@@ -980,22 +1001,25 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
     if(last&&last.time===b.time)Object.assign(last,b);else if(!last||b.time>last.time)c.push(b);
     S.lastTick=Date.now()/1000;S.feedState="live";setBadge();updateForming(b)}}};
  derivWS.onerror=()=>failOnce("socket error");
- derivWS.onclose=()=>{if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
+ derivWS.onclose=()=>{clearAllSubRetries();if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
    derivRetry=setTimeout(connectDerivFeed,5000)}}}
-function subscribeDerivTicks(ep){for(const k in MARKETS)
- derivSend({ticks:MARKETS[k][ep.key],subscribe:1});
- derivSend({ticks_history:MARKETS[S.market][ep.key],end:"latest",count:1,style:"candles",
-  granularity:S.tf,subscribe:1});
+function subscribeDerivTicks(ep){clearAllSubRetries();
+ Object.keys(MARKETS).forEach((k,i)=>{ /* stagger: burst of 12+ subscribes can drop OTC symbols */
+  setTimeout(()=>{if(derivWS&&derivWS.readyState===1)
+   derivSend({ticks:MARKETS[k][ep.key],subscribe:1})},i*120)});
+ setTimeout(()=>{if(derivWS&&derivWS.readyState===1)
+  derivSend({ticks_history:MARKETS[S.market][ep.key],end:"latest",count:1,style:"candles",
+   granularity:S.tf,subscribe:1})},Object.keys(MARKETS).length*120);
  fetchDayOpens(ep)}
-function fetchDayOpens(ep){const midnight=qatarMidnightEpoch();
- for(const k in MARKETS){
+function fetchDayOpens(ep){const midnight=qatarMidnightEpoch();let _di=0;
+ for(const k in MARKETS){const kk=k,_delay=(_di++)*180;
   if(S.dayOpen[k]&&S.dayOpen[k].day===midnight)continue;
-  derivSend({ticks_history:MARKETS[k][ep.key],adjust_start_time:1,count:30,end:"latest",start:1,
+  setTimeout(()=>derivSend({ticks_history:MARKETS[kk][ep.key],adjust_start_time:1,count:30,end:"latest",start:1,
    style:"candles",granularity:3600},d=>{
    if(d.candles&&d.candles.length){
     const day=d.candles.filter(x=>x.epoch>=midnight);
     const first=day.length?day[0]:d.candles[d.candles.length-1];
-    S.dayOpen[k]={day:midnight,open:+first.open};renderWatch()}})}}
+    S.dayOpen[kk]={day:midnight,open:+first.open};renderWatch()}}),_delay)}}
 function derivFail(err){derivEndpoint++;S.feedState="fallback";setBadge();
  showStatus(`<b>Feed disconnected</b><div class="note">Couldn't reach Deriv's live stream from this browser`+
   (err?` (${err})`:"")+`. No fake data is shown. Retrying automatically…</div><button onclick="connectDerivFeed()">Retry now</button>`);
@@ -1077,7 +1101,7 @@ function renderWatch(){const now=Date.now();
   const flash=w&&_prevPrice[k]!=null&&w.price!==_prevPrice[k]
    ?(w.price>_prevPrice[k]?" flash-up":" flash-dn"):"";
   if(w)_prevPrice[k]=w.price;
-  html+=`<div class="wrow${err?" err":""}" ${err?"":`onclick="switchMarket('${k}');showView('chart')"`}>
+  html+=`<div class="wrow${err?" err":""}" ${err?`title="${String(S.watchErr[k]).replace(/"/g,"&quot;")}"`:`onclick="switchMarket('${k}');showView('chart')"`}>
    ${coinHtml(m)}
    <div class="mid"><div class="sym">${m.label}${m.delayed?' <span class="dbadge">D</span>':""}</div>
    <div class="nm">${err?"Unavailable on Deriv":m.full}</div></div>
@@ -1091,6 +1115,18 @@ function hideSheetEl(p){p.classList.remove("open");syncBackdrop();
  setTimeout(()=>{if(!p.classList.contains("open")){p.classList.add("hidden");syncBackdrop()}},340)}
 function openSheet(html){const p=$("sidepanel");p.innerHTML=html;p.scrollTop=0;showSheetEl(p)}
 function closeSheets(){hideSheetEl($("sidepanel"))}
+function closeAllSheets(){try{closeSheets()}catch(e){}
+ try{const t=$("tester");if(t&&!t.classList.contains("hidden"))hideSheetEl(t)}catch(e){}
+ try{const pp=$("palettePop");if(pp)pp.style.display="none"}catch(e){}}
+function closeTopSheet(){try{const pp=$("palettePop");
+  if(pp&&pp.style.display==="block"){pp.style.display="none";return true}}catch(e){}
+ const sp=$("sidepanel");
+ if(sp&&!sp.classList.contains("hidden")){closeSheets();return true}
+ const t=$("tester");
+ if(t&&!t.classList.contains("hidden")){hideSheetEl(t);return true}
+ return false}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Esc")closeTopSheet()});
+const ctxHead=()=>`<div class="grab"></div><div class="sheethead"><span class="sp"></span><span></span><button class="sheetclose" onclick="closeSheets()" aria-label="Close">✕</button></div>`;
 function sheetHead(t){return`<div class="grab"></div><div class="sheethead"><span class="sp"></span><div class="sheettitle">${t}</div><button class="sheetclose" onclick="closeSheets()" aria-label="Close">✕</button></div>`}
 const HICO={
  settings:'<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
@@ -1860,14 +1896,14 @@ function longPress(el,fn){if(!el)return;let timer=null,sx=0,sy=0;
 /* ---- scale preferences ---- */
 const scaleModeName=m=>m===2?"Percent":m===1?"Logarithmic":"Regular";
 let scalePriceLines={};
-function applyScalePrefs(){
+function applyScalePrefs(){try{
  const side=SP.position==="left"?"leftPriceScale":"rightPriceScale";
  const other=SP.position==="left"?"rightPriceScale":"leftPriceScale";
  chart.applyOptions({[side]:{visible:true,mode:SP.mode,autoScale:SP.auto,borderVisible:CS.scaleBorders,borderColor:CS.gridColor},
   [other]:{visible:false}});
  candleSeries.applyOptions({priceLineVisible:CS.priceLine&&SP.lines,lastValueVisible:CS.lastValue&&SP.labels});
  if(!SP.countdown)$("countdown").style.display="none";
- drawScaleLines();saveScalePrefs()}
+ drawScaleLines();saveScalePrefs()}catch(e){try{saveScalePrefs()}catch(_){}}}
 function prevDayClose(){const c=visibleCandles(),today=c.length?qatarDay(c[c.length-1].time):qatarDay(Math.floor(Date.now()/1000));
  for(let i=c.length-1;i>=0;i--)if(qatarDay(c[i].time)!==today)return c[i].close;
  return !S.replay.on&&S.dayOpen[S.market]?S.dayOpen[S.market].open:null}
@@ -1897,9 +1933,9 @@ const CICO={alert:'<circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M5 3L3 6M1
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
  clone:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
  gear:'<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>'};
-function openScaleMenu(){
+function openScaleMenu(){try{
  const chk=m=>`<span class="check">${SP.mode===m?"✓":""}</span>`;
- openSheet(`<div class="grab"></div><div style="height:8px"></div>`+
+ openSheet(ctxHead()+
   ctxRow("",`Currency`,"openScaleMenu()",`<span class="val">USD ›</span>`)+
   ctxRow("",`↺&nbsp; Reset price scale`,"scaleReset()")+
   ctxRow("",`Auto (fits data to screen)`,"scaleSet('auto',"+(!SP.auto)+")",SP.auto?`<span class="check">✓</span>`:"")+
@@ -1913,10 +1949,10 @@ function openScaleMenu(){
   ctxRow("",`Lines`,"scaleSet('lines',"+(!SP.lines)+")",SP.lines?`<span class="check">✓</span>`:"")+
   ctxRow("",`Plus button`,"toast('Plus button follows the price line setting')",`<span class="check">✓</span>`)+
   ctxRow(CICO.gear,`More settings…`,"openScalesLines()"));
- $("sidepanel").dataset.kind="scalemenu"}
-function scaleSet(k,v){SP[k]=v;applyScalePrefs();openScaleMenu()}
-function scaleReset(){SP={...SP,mode:0,auto:true};applyScalePrefs();closeSheets();toast("Price scale reset")}
-function openScalesLines(){
+ $("sidepanel").dataset.kind="scalemenu"}catch(e){closeSheets();toast("Scale menu error — sheet closed")}}
+function scaleSet(k,v){try{SP[k]=v;applyScalePrefs();openScaleMenu()}catch(e){toast("Scale setting failed");closeSheets()}}
+function scaleReset(){try{SP={...SP,mode:0,auto:true};applyScalePrefs()}catch(e){toast("Scale reset failed")}closeSheets();toast("Price scale reset")}
+function openScalesLines(){try{
  const sel=(id,val,opts)=>`<select id="${id}">${opts.map(([v,l])=>
   `<option value="${v}" ${String(val)===String(v)?"selected":""}>${l}</option>`).join("")}</select>`;
  const chk=(id,label,on)=>`<label class="chk"><input type="checkbox" id="${id}" ${on?"checked":""}> ${label}</label>`;
@@ -1935,19 +1971,19 @@ function openScalesLines(){
   ${chk("slBA","Bid and ask lines",SP.bidAsk)}
   <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
   <button class="black" onclick="applyScalesLines()">Ok</button></div>`);
- $("sidepanel").dataset.kind="scaleslines"}
-function applyScalesLines(){
+ $("sidepanel").dataset.kind="scaleslines"}catch(e){closeSheets();toast("Scales settings error — sheet closed")}}
+function applyScalesLines(){try{
  SP.mode=+$("slMode").value;SP.position=$("slPos").value;SP.auto=$("slAuto").checked;
  SP.labels=$("slLabels").checked;SP.lines=$("slLines").checked;SP.countdown=$("slCountdown").checked;
  SP.prevClose=$("slPrev").checked;SP.highLow=$("slHL").checked;SP.bidAsk=$("slBA").checked;
- applyScalePrefs();closeSheets();toast("Scale settings applied")}
+ applyScalePrefs();closeSheets();toast("Scale settings applied")}catch(e){closeSheets();toast("Scale settings failed — sheet closed")}}
 
 /* ---- legend context menu / symbol details / create alert ---- */
 function lastPrice(){if(S.replay.on&&S.candles[S.replay.idx])return S.candles[S.replay.idx].close;
  const w=S.watch[S.market];if(w&&w.price)return w.price;
  const c=S.candles;return c.length?c[c.length-1].close:null}
 function openLegendMenu(){const m=MARKETS[S.market],p=lastPrice(),ps=p!=null?fmt(p,m.dec):"—",blind=isBlind();
- openSheet(`<div class="grab"></div><div style="height:8px"></div>`+
+ openSheet(ctxHead()+
   (blind?"":ctxRow(CICO.alert,`Add alert on ${m.label} at ${ps}…`,`openCreateAlert(${p||0})`)+
   ctxRow(CICO.order,`Add order on ${m.label} at ${ps}…`,"openBrokers()"))+
   ctxRow(CICO.indicator,`Add indicator/strategy${blind?"":" on "+m.label}…`,"openIndicators()")+
@@ -2108,7 +2144,7 @@ function deleteSelected(){if(selIdx<0)return;drawings().splice(selIdx,1);selIdx=
  saveDrawings();refreshDrawUI();drawOverlay()}
 function openDrawingMenu(){const d=selDrawing();if(!d)return;const label=toolLabel(d.type);
  const p0=d.pts[0];
- openSheet(`<div class="grab"></div><div style="height:8px"></div>`+
+ openSheet(ctxHead()+
   ctxRow(CICO.alert,`Add alert on ${label.toLowerCase()}…`,`openCreateAlert(${p0?p0.price:0})`)+
   ctxRow(CICO.clone,`Clone`,"closeSheets();cloneDrawing()")+
   (["longpos","shortpos","fib","fibext"].includes(d.type)?ctxRow("",`Reverse`,"reverseDrawing()"):"")+
@@ -2421,7 +2457,17 @@ document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{
  if(v==="brokers"){openBrokers();return}
  if(v==="settings"){openChartSettings();return}
  closeSheets();showView(v)});
-setInterval(()=>{
+const barCounterText=(remain,tf)=>remain<60?String(Math.max(0,remain))
+ :Math.floor(remain/60)+":"+String(remain%60).padStart(2,"0");
+function updateBarCounter(){const el=$("barCounter"),num=$("barCounterIn");if(!el||!num)return;
+ try{if(S.replay.on){const x=S.replay.idx+1,total=Math.max(1,S.replay.endIdx+1);
+   num.textContent=String(x);el.style.setProperty("--bcprog",Math.min(1,x/total).toFixed(3));
+   el.title="Replay bar "+x+" of "+total}
+  else{const now=Math.floor(Date.now()/1000),remain=S.tf-(now%S.tf);
+   num.textContent=barCounterText(remain,S.tf);
+   el.style.setProperty("--bcprog",(1-remain/S.tf).toFixed(3));
+   el.title="Seconds to bar close"}}catch(e){}}
+setInterval(()=>{updateBarCounter();
  const remain=S.tf-(Math.floor(Date.now()/1000)%S.tf);
  $("countdown").textContent=String(Math.floor(remain/60)).padStart(2,"0")+":"+
   String(remain%60).padStart(2,"0");
