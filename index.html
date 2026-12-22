@@ -96,6 +96,17 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #feedState{display:none;font-size:10px;font-weight:700;letter-spacing:.6px;color:#f5a623}
 #legend .indchip{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;margin-top:9px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:3px 11px;font-size:14px;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;transition:transform .15s ease}
 #backBtn{position:absolute;top:12px;right:12px;z-index:5}
+#lgPrice{font-size:14px;font-weight:500;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lgQuote{display:flex;align-items:center;gap:8px;margin-top:6px;pointer-events:none}
+#lgQuote .lgq{pointer-events:auto;display:flex;flex-direction:column;align-items:center;min-width:86px;padding:4px 10px 3px;border-radius:8px;background:transparent;font-family:inherit;cursor:pointer}
+#lgQuote .lgq .p{font-size:16px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+#lgQuote .lgq .p sup{font-size:10px}
+#lgQuote .lgq .t{font-size:10px;letter-spacing:1.5px;line-height:1.2}
+#lgQuote .lgq.sell{border:1.5px solid #f23645;color:#f23645}
+#lgQuote .lgq.buy{border:1.5px solid #2962ff;color:#2962ff}
+#lgQuote .lgspread{font-size:13px;min-width:32px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+#posLayer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.posscale{position:absolute;top:0;right:0;width:70px;height:20px;line-height:20px;color:#fff;font-size:12px;font-weight:600;text-align:center;border-radius:4px;font-variant-numeric:tabular-nums;will-change:transform}
 #barCounter{flex:0 0 auto;display:inline-flex;min-width:34px;height:34px;border-radius:999px;padding:2.5px;background:conic-gradient(var(--blue) calc(var(--bcprog,0)*1turn),var(--border) 0);pointer-events:none}
 #barCounterIn{flex:1;display:flex;align-items:center;justify-content:center;min-width:29px;padding:0 5px;border-radius:999px;background:var(--panel);color:var(--text);font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
 #countdown{position:absolute;right:2px;z-index:4;font-size:12px;font-weight:500;color:var(--muted);width:66px;text-align:center;pointer-events:none;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;display:none}
@@ -485,6 +496,8 @@ button.mini,.tabs button,.seg button{min-height:40px}
    <div id="watermark"></div><div id="chart"></div><canvas id="overlay"></canvas>
    <div id="legend">
     <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="barCounter" title="Bar counter"><span id="barCounterIn">--</span></span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
+    <div id="lgPrice"></div>
+    <div id="lgQuote" style="display:none"><button class="lgq sell" id="lgSell" aria-label="Sell at bid"><span class="p" id="lgSellP"></span><span class="t">SELL</span></button><span class="lgspread" id="lgSpread"></span><button class="lgq buy" id="lgBuy" aria-label="Buy at ask"><span class="p" id="lgBuyP"></span><span class="t">BUY</span></button></div>
     <button class="indchip" id="indChip"><span>⌄</span><span id="indCount">0</span></button>
    </div>
    <button class="circlebtn" id="backBtn" aria-label="Back to watchlist">⌄</button>
@@ -2326,7 +2339,7 @@ function openWidthMenu(){const d=selDrawing();if(!d)return;const pop=$("paletteP
 function setDrawingWidth(n){const d=selDrawing();if(!d)return;d.width=n;saveDrawings();
  $("palettePop").style.display="none";refreshDrawUI();drawOverlay()}
 function cloneDrawing(){const d=selDrawing();if(!d)return;
- const copy=JSON.parse(JSON.stringify(d));
+ const copy=JSON.parse(JSON.stringify(d));delete copy.posClosed;
  copy.pts.forEach(p=>{p.time+=S.tf*3});
  drawings().push(copy);selIdx=drawings().length-1;saveDrawings();refreshDrawUI();drawOverlay();toast("Drawing cloned")}
 function deleteSelected(){if(selIdx<0)return;drawings().splice(selIdx,1);selIdx=-1;
@@ -2348,7 +2361,7 @@ function toggleDrawingFlag(k){const d=selDrawing();if(!d)return;d[k]=!d[k];
  toast(`${toolLabel(d.type)} ${k==="locked"?(d.locked?"locked":"unlocked"):(d.hidden?"hidden":"shown")}`)}
 function reverseDrawing(){const d=selDrawing();if(!d)return;
  if(d.type==="longpos"||d.type==="shortpos"){d.type=d.type==="longpos"?"shortpos":"longpos";
-  const t=d.pts[1];d.pts[1]=d.pts[2];d.pts[2]=t}
+  const t=d.pts[1];d.pts[1]=d.pts[2];d.pts[2]=t;delete d.posClosed}
  else d.pts.reverse();
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
 function openDrawingSettings(){const d=selDrawing();if(!d)return;
@@ -2512,14 +2525,15 @@ $("chartwrap").addEventListener("pointerdown",e=>{
  const d=selDrawing();
  if(d&&!d.locked){
   const handles=handlePoints(d);
-  const hi=handles.findIndex(h=>h.x!=null&&Math.hypot(x-h.x,y-h.y)<24);
+  let hi=-1,hd=24;handles.forEach((h,i)=>{if(h.x==null||h.y==null)return;
+   const dd=Math.hypot(x-h.x,y-h.y);if(dd<hd){hd=dd;hi=i}});
   if(hi>=0){dragState={kind:"handle",pt:handles[hi].i,sx:x,sy:y,
     orig:JSON.parse(JSON.stringify(d.pts))};
    chart.applyOptions({handleScroll:false,handleScale:false});
    try{e.target.setPointerCapture(e.pointerId)}catch(err){}
    e.stopPropagation();e.preventDefault();return}
   if(hitDrawing(x,y)===selIdx){const p=overlayPoint(e);
-   dragState={kind:"body",sx:x,sy:y,start:p,orig:JSON.parse(JSON.stringify(d.pts))};
+   dragState={kind:"body",sx:x,sy:y,start:p,orig:JSON.parse(JSON.stringify(d.pts)),origEnd:d.posEndTime||null};
    chart.applyOptions({handleScroll:false,handleScale:false});
    try{e.target.setPointerCapture(e.pointerId)}catch(err){}
    e.stopPropagation();e.preventDefault();return}}
@@ -2539,11 +2553,11 @@ $("chartwrap").addEventListener("pointermove",e=>{
  const d=selDrawing();if(!d)return;
  const p=overlayPoint(e);if(!p)return;
  if(dragState.kind==="handle"){
-  if(d.type==="longpos"||d.type==="shortpos")d.pts[dragState.pt].price=p.price;
+  if(d.type==="longpos"||d.type==="shortpos"){if(dragState.pt===3)d.posEndTime=Math.max(d.pts[0].time+(S.tf||60),p.time);else d.pts[dragState.pt].price=p.price}
   else d.pts[dragState.pt]={time:p.time,price:p.price}}
  else if(dragState.kind==="body"&&dragState.start){
   const dt=p.time-dragState.start.time,dp=p.price-dragState.start.price;
-  d.pts=dragState.orig.map(o=>({time:o.time+dt,price:o.price+dp}))}
+  d.pts=dragState.orig.map(o=>({time:o.time+dt,price:o.price+dp}));if((d.type==="longpos"||d.type==="shortpos")&&dragState.origEnd)d.posEndTime=dragState.origEnd+dt}
  drawOverlay();e.stopPropagation();e.preventDefault();
 },true);
 function endDrag(e){
@@ -4081,6 +4095,283 @@ $("topClock").onclick=()=>openInterval();
 const _updateLegendPrev=updateLegend;
 updateLegend=function(b){_updateLegendPrev(b);syncTopBar()};
 registerTf(S.tf);renderTopTfs(true);
+
+/* ============================================================
+   POSITION TOOL exact logic (video): pink risk / teal target
+   zones, entry dotted line, Stop/Target/Open-Closed PnL labels,
+   Qty = risk Amount / stop distance, closed freeze on touch,
+   scale labels, legend SELL/BUY quote boxes (real bid/ask only)
+   ============================================================ */
+/*POSMATH*/
+const POS_TICK={gold:.01,nasdaq:.01,spx:.01,eurusd:.00001,gbpusd:.00001,
+ usdjpy:.001,audusd:.00001,usdcad:.00001,usdchf:.00001,nzdusd:.00001,
+ btcusd:.01,ethusd:.01};
+function posTickSize(market){return POS_TICK[market]||.01}
+function posCalc(dir,entry,stop,target,riskAmt,current,tick){
+ const stopDist=Math.abs(entry-stop),targetDist=Math.abs(target-entry);
+ const qty=stopDist>0?riskAmt/stopDist:0;
+ const rr=stopDist>0?targetDist/stopDist:0;
+ const pnl=qty*dir*(current-entry); /* long: qty*(cur-entry) · short: qty*(entry-cur) */
+ return{stopDist,targetDist,qty,rr,pnl,
+  stopTicks:tick>0?stopDist/tick:0,targetTicks:tick>0?targetDist/tick:0,
+  stopPct:entry?stopDist/Math.abs(entry)*100:0,
+  targetPct:entry?targetDist/Math.abs(entry)*100:0,
+  stopAmount:qty*stopDist,targetAmount:qty*targetDist}}
+function posTouch(dir,entry,stop,target,price,bar){
+ if(bar){ /* SL first when one bar spans both levels */
+  const hitStop=dir>0?bar.low<=stop:bar.high>=stop;
+  const hitTarget=dir>0?bar.high>=target:bar.low<=target;
+  if(hitStop)return"stop";if(hitTarget)return"target";return null}
+ if(price==null||!isFinite(price))return null;
+ if(dir>0){if(price<=stop)return"stop";if(price>=target)return"target"}
+ else{if(price>=stop)return"stop";if(price<=target)return"target"}
+ return null}
+/*ENDPOSMATH*/
+const posFmtAmt=v=>{const r=Math.round(v*100)/100;
+ return Number.isInteger(r)?fmt(r,0):fmt(r,2)};
+const posFmtPnl=v=>fmt(v,Math.abs(v)<10?3:2);
+const posTrim=(v,d)=>{let s=(+v).toFixed(d);
+ if(s.includes("."))s=s.replace(/0+$/,"").replace(/\.$/,"");return s};
+function posDefaultAcct(){return S.derivAcct&&S.derivAcct.balance
+ ?S.derivAcct.balance:(S.replay.balance||100)}
+function posDefaultRisk(){return Math.max(.01,
+ posDefaultAcct()*(S.replay.riskPct||1)/100)}
+function normalizePos(d){let changed=false;
+ if(!d.posEndTime){d.posEndTime=d.pts[0].time+25*(S.tf||60);changed=true}
+ if(!(d.riskAmt>0)){d.riskAmt=posDefaultRisk();changed=true}
+ if(changed)setTimeout(()=>{try{saveDrawings()}catch(e){}},0);
+ return d}
+const _posGeomPrev=posGeom;
+posGeom=function(d){normalizePos(d);
+ const a=xy(d.pts[0]),W=$("chartwrap").clientWidth;
+ let x2=null;try{x2=chart.timeScale().timeToCoordinate(d.posEndTime)}catch(e){}
+ if(x2==null||!isFinite(x2))x2=(a.x||0)+170;
+ x2=Math.max((a.x||0)+40,Math.min(W-72,x2));
+ return{x1:a.x,x2,xm:((a.x||0)+x2)/2,
+  yE:candleSeries.priceToCoordinate(d.pts[0].price),
+  yS:candleSeries.priceToCoordinate(d.pts[1].price),
+  yT:candleSeries.priceToCoordinate((d.pts[2]||d.pts[1]).price)}};
+const _handlePointsPrev=handlePoints;
+handlePoints=function(d){
+ if(d.type==="longpos"||d.type==="shortpos"){const g=posGeom(d);
+  return[{x:g.x1,y:g.yS,i:1,shape:"sq"},{x:g.x1,y:g.yE,i:0,shape:"circ"},
+         {x:g.x2,y:g.yE,i:3,shape:"sq"},{x:g.x1,y:g.yT,i:2,shape:"sq"}]}
+ return _handlePointsPrev(d)};
+function checkPosClosed(d){
+ if(d.posClosed)return;
+ const dir=d.type==="longpos"?1:-1,entry=d.pts[0].price,
+  stop=d.pts[1].price,target=(d.pts[2]||d.pts[1]).price;
+ let hit=null,at=null;
+ if(S.replay.on){const bar=S.candles[S.replay.idx];
+  if(!bar||bar.time<d.pts[0].time)return;
+  hit=posTouch(dir,entry,stop,target,null,bar);at=bar.time}
+ else{if(d.pts[0].time>Math.floor(Date.now()/1000)+(S.tf||60))return;
+  hit=posTouch(dir,entry,stop,target,lastPrice(),null);
+  at=Math.floor(Date.now()/1000)}
+ if(!hit)return;
+ const level=hit==="stop"?stop:target;
+ const c=posCalc(dir,entry,stop,target,d.riskAmt||posDefaultRisk(),
+  level,posTickSize(S.market));
+ d.posClosed={reason:hit,price:level,pnl:c.pnl,qty:c.qty,rr:c.rr,at};
+ try{saveDrawings()}catch(e){}
+ toast((dir>0?"Long":"Short")+" position closed at "+
+  (hit==="stop"?"stop":"target")+" "+fmt(level,MARKETS[S.market].dec))}
+/* ---- scale labels (stop red / entry gray / target green) ---- */
+const posLayer=document.createElement("div");posLayer.id="posLayer";
+$("chartwrap").appendChild(posLayer);
+let posScaleSig="";
+function renderPosScaleLabels(){
+ const dec=MARKETS[S.market].dec,items=[];
+ if(!hideDrawings)drawings().forEach((d,idx)=>{
+  if(d.hidden||(d.type!=="longpos"&&d.type!=="shortpos"))return;
+  items.push({key:idx+"s",price:d.pts[1].price,color:"#f23645"});
+  items.push({key:idx+"e",price:d.pts[0].price,color:"#787b86"});
+  items.push({key:idx+"t",price:(d.pts[2]||d.pts[1]).price,color:"#089981"})});
+ const sig=S.market+"|"+SP.position+"|"+
+  items.map(i=>i.key+":"+i.price).join(",");
+ if(sig!==posScaleSig){posScaleSig=sig;
+  posLayer.innerHTML=items.map(i=>
+   `<div class="posscale" data-poskey="${i.key}" style="background:${i.color}">${fmt(i.price,dec)}</div>`).join("")}
+ let lastY=null;const others=[];
+ try{const c=visibleCandles();
+  if(c.length)lastY=candleSeries.priceToCoordinate(c[c.length-1].close)}catch(e){}
+ if(lastY!=null)others.push(lastY);
+ for(const a of S.alerts)if(a.market===S.market){
+  try{const y=candleSeries.priceToCoordinate(a.price);
+   if(y!=null)others.push(y)}catch(e){}}
+ const placed=[];
+ for(const i of items){
+  const el=posLayer.querySelector(`[data-poskey="${i.key}"]`);if(!el)continue;
+  let y=null;try{y=candleSeries.priceToCoordinate(i.price)}catch(e){}
+  if(y==null||!isFinite(y)){el.style.display="none";continue}
+  el.style.display="block";
+  const off=typeof staggerOffset==="function"
+   ?staggerOffset(y,[...others,...placed]):0;
+  placed.push(y+off);
+  el.style.transform=`translateY(${y-10+off}px)`;
+  if(SP.position==="left"){el.style.left="0";el.style.right="auto"}
+  else{el.style.right="0";el.style.left="auto"}}}
+/* ---- position rendering ---- */
+function posPill(ctx,lines,x,y,bg,W){
+ ctx.font="600 12px -apple-system,'SF Pro Text',Roboto,sans-serif";
+ const w=Math.max(...lines.map(t=>ctx.measureText(t).width))+16;
+ const h=lines.length>1?36:22;
+ x=Math.max(2,Math.min(x,Math.max(2,W-72-w)));
+ ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x,y,w,h,5);ctx.fill();
+ ctx.fillStyle="#fff";
+ lines.forEach((t,i)=>ctx.fillText(t,x+8,y+(lines.length>1?15+i*15:15)));
+ return w}
+function posDateTxt(t,withTime){
+ const p={};new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",
+  weekday:"short",day:"2-digit",month:"short",year:"2-digit",
+  ...(withTime?{hour:"2-digit",minute:"2-digit",hour12:false}:{})})
+  .formatToParts(new Date(t*1000)).forEach(x=>p[x.type]=x.value);
+ return `${p.weekday} ${p.day} ${p.month} '${p.year}`+
+  (withTime?` ${p.hour}:${p.minute}`:"")}
+function drawPositions(ctx,W,H){
+ const dec=MARKETS[S.market].dec;
+ if(!hideDrawings)drawings().forEach((d,idx)=>{
+  if(d.hidden||(d.type!=="longpos"&&d.type!=="shortpos"))return;
+  normalizePos(d);checkPosClosed(d);
+  const g=posGeom(d);
+  if(g.x1==null||g.yE==null||g.yS==null||g.yT==null)return;
+  const dir=d.type==="longpos"?1:-1,entry=d.pts[0].price,
+   stop=d.pts[1].price,target=(d.pts[2]||d.pts[1]).price,
+   closed=d.posClosed;
+  const cur=closed?closed.price:(lastPrice()!=null?lastPrice():entry);
+  const c=posCalc(dir,entry,stop,target,d.riskAmt,cur,posTickSize(S.market));
+  const pnl=closed?closed.pnl:c.pnl,qty=closed?closed.qty:c.qty,
+   rr=closed?closed.rr:c.rr;
+  ctx.save();ctx.globalAlpha=d.opacity==null?1:d.opacity;
+  ctx.fillStyle="rgba(242,54,69,.20)";
+  ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
+  ctx.fillStyle="rgba(8,153,129,.20)";
+  ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
+  ctx.strokeStyle="#787b86";ctx.lineWidth=1;ctx.setLineDash([2,3]);
+  ctx.beginPath();ctx.moveTo(g.x1,g.yE);ctx.lineTo(g.x2,g.yE);
+  ctx.stroke();ctx.setLineDash([]);
+  if(idx===selIdx){
+   if(d.posLabels!==false){
+    posPill(ctx,[`Stop: ${fmt(c.stopDist,dec)} (${c.stopPct.toFixed(3)}%) ${fmt(c.stopTicks,1)}, Amount: ${posFmtAmt(c.stopAmount)}`],
+     g.x1,g.yS+(g.yS<g.yE?-26:4),"#f23645",W);
+    posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,0)}`,
+     `Risk/reward ratio: ${posTrim(rr,2)}`],
+     g.x1,g.yE-4,pnl>=0?"#089981":"#f23645",W);
+    posPill(ctx,[`Target: ${fmt(c.targetDist,dec)} (${c.targetPct.toFixed(3)}%) ${fmt(c.targetTicks,1)}, Amount: ${posFmtAmt(c.targetAmount)}`],
+     g.x1,g.yT+(g.yT<g.yE?-26:4),"#089981",W)}
+   for(const h of handlePoints(d)){
+    if(h.x==null||h.y==null)continue;
+    ctx.fillStyle="#fff";ctx.strokeStyle="#2962ff";ctx.lineWidth=2;
+    ctx.beginPath();
+    if(h.shape==="circ")ctx.arc(h.x,h.y,8,0,7);
+    else ctx.roundRect(h.x-8,h.y-8,16,16,5);
+    ctx.fill();ctx.stroke()}
+   if(!isBlind()){
+    posPill(ctx,[posDateTxt(d.pts[0].time,false)],g.x1-10,H-26,"#2962ff",W+72);
+    posPill(ctx,[posDateTxt(d.posEndTime,true)],g.x2-70,H-26,"#2962ff",W+72)}}
+  ctx.restore()});
+ renderPosScaleLabels()}
+const _drawOverlayPos=drawOverlay;
+drawOverlay=function(){
+ const hidden=[];
+ drawings().forEach(d=>{
+  if((d.type==="longpos"||d.type==="shortpos")&&!d.hidden){
+   d.hidden=true;hidden.push(d)}});
+ try{_drawOverlayPos()}finally{hidden.forEach(d=>d.hidden=false)}
+ const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)return;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ drawPositions(ctx,o.width/devicePixelRatio,o.height/devicePixelRatio)};
+/* ---- settings / menu / reopen ---- */
+function reopenPosition(){const d=selDrawing();if(!d)return;
+ delete d.posClosed;saveDrawings();closeSheets();drawOverlay();
+ toast("Position reopened — closes again if price touches stop/target")}
+const _openDrawingMenuPos=openDrawingMenu;
+openDrawingMenu=function(){const d=selDrawing();
+ if(!d||(d.type!=="longpos"&&d.type!=="shortpos")||!d.posClosed)
+  return _openDrawingMenuPos();
+ const label=toolLabel(d.type),p0=d.pts[0];
+ openSheet(ctxHead()+
+  ctxRow(CICO.alert,`Add alert on ${label.toLowerCase()}…`,`openCreateAlert(${p0?p0.price:0})`)+
+  ctxRow("",`Reopen position`,"reopenPosition()")+
+  ctxRow(CICO.clone,`Clone`,"closeSheets();cloneDrawing()")+
+  ctxRow("",`Reverse`,"reverseDrawing()")+
+  ctxRow("",`Object tree…`,"openObjectTree()")+
+  ctxRow(CICO.lock,d.locked?"Unlock":"Lock","toggleDrawingFlag('locked')")+
+  ctxRow(CICO.eye,d.hidden?"Show":"Hide","toggleDrawingFlag('hidden')")+
+  ctxRow(CICO.trash,`Remove`,"closeSheets();deleteSelected()")+
+  ctxRow(CICO.gear,`Settings…`,"openDrawingSettings()"));
+ $("sidepanel").dataset.kind="drawingmenu"};
+const _openDrawingSettingsPos=openDrawingSettings;
+openDrawingSettings=function(){const d=selDrawing();
+ if(!d||(d.type!=="longpos"&&d.type!=="shortpos"))
+  return _openDrawingSettingsPos();
+ normalizePos(d);
+ const dec=MARKETS[S.market].dec,dir=d.type==="longpos"?1:-1;
+ const cur=d.posClosed?d.posClosed.price:(lastPrice()||d.pts[0].price);
+ const c=posCalc(dir,d.pts[0].price,d.pts[1].price,
+  (d.pts[2]||d.pts[1]).price,d.riskAmt,cur,posTickSize(S.market));
+ const fld=(id,label,val)=>`<div class="alertfield"><label>${label}</label>
+  <input type="number" step="any" id="${id}" value="${val}"></div>`;
+ openSheet(sheetHead(toolLabel(d.type)+" settings")+
+  fld("psEntry","Entry price",fmt(d.pts[0].price,dec).replace(/,/g,""))+
+  fld("psStop","Stop price",fmt(d.pts[1].price,dec).replace(/,/g,""))+
+  fld("psTarget","Target price",fmt((d.pts[2]||d.pts[1]).price,dec).replace(/,/g,""))+
+  fld("psAcct","Account balance ($)",d.acct||posDefaultAcct())+
+  fld("psRiskPct","Risk %",d.riskPct||S.replay.riskPct||1)+
+  fld("psRiskAmt","Risk amount ($) — Qty = Amount / stop distance",d.riskAmt)+
+  `<div class="note">Qty ${fmt(c.qty,0)} · Risk/reward ${posTrim(c.rr,2)} · `+
+  `${d.posClosed?"Closed":"Open"} PnL ${posFmtPnl(d.posClosed?d.posClosed.pnl:c.pnl)} · `+
+  `Stop ${fmt(c.stopTicks,1)} ticks · Target ${fmt(c.targetTicks,1)} ticks. `+
+  `Editing account/risk % recalculates the risk amount unless you also `+
+  `edit the amount directly.</div>`+
+  `<label class="chk"><input type="checkbox" id="psLabels" ${d.posLabels!==false?"checked":""}> Show labels</label>`+
+  (d.posClosed?`<button class="primary" onclick="reopenPosition()">Reopen position</button>`:"")+
+  `<div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
+   <button class="black" onclick="applyPosSettings()">Ok</button></div>`);
+ $("sidepanel").dataset.kind="possettings"};
+function applyPosSettings(){const d=selDrawing();if(!d)return;
+ const entry=+$("psEntry").value,stop=+$("psStop").value,
+  target=+$("psTarget").value,acct=+$("psAcct").value,
+  pct=+$("psRiskPct").value,amt=+$("psRiskAmt").value;
+ if(!(entry>0&&stop>0&&target>0)){toast("Entry, stop and target must be prices");return}
+ if(stop===entry){toast("Stop cannot equal entry");return}
+ d.pts[0].price=entry;d.pts[1].price=stop;
+ if(!d.pts[2])d.pts[2]={time:d.pts[0].time,price:target};
+ else d.pts[2].price=target;
+ const acctChanged=acct>0&&pct>0&&
+  (Math.abs(acct-(d.acct||posDefaultAcct()))>1e-9||
+   Math.abs(pct-(d.riskPct||S.replay.riskPct||1))>1e-9);
+ if(acct>0)d.acct=acct;if(pct>0)d.riskPct=pct;
+ if(amt>0&&Math.abs(amt-d.riskAmt)>1e-9)d.riskAmt=amt;
+ else if(acctChanged)d.riskAmt=Math.max(.01,acct*pct/100);
+ d.posLabels=$("psLabels").checked;
+ saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
+/* ---- legend SELL/BUY quote boxes (real bid/ask only) ---- */
+function renderLegendQuote(){
+ const box=$("lgQuote"),priceEl=$("lgPrice");if(!box)return;
+ const m=MARKETS[S.market],w=S.watch[S.market]||{},blind=isBlind();
+ const last=lastPrice();
+ if(priceEl){
+  if(blind||last==null)priceEl.textContent="";
+  else{const ch=!S.replay.on&&typeof watchChange==="function"?watchChange(S.market):null;
+   priceEl.innerHTML=fmt(last,m.dec)+(ch?
+    ` <span style="color:${ch.amt<0?"#f23645":"#089981"}">${ch.amt>=0?"+":""}${fmt(ch.amt,m.dec)} (${ch.pct.toFixed(2)}%)</span>`:"")}}
+ if(blind||S.replay.on||w.bid==null||w.ask==null){
+  box.style.display="none";return}
+ box.style.display="flex";
+ $("lgSellP").innerHTML=fmtSup(w.bid,m.dec);
+ $("lgBuyP").innerHTML=fmtSup(w.ask,m.dec);
+ $("lgSpread").textContent=fmt((w.ask-w.bid)*Math.pow(10,m.dec-1),1)}
+(function(){const sell=$("lgSell"),buy=$("lgBuy");if(!sell||!buy)return;
+ sell.onclick=()=>{const w=S.watch[S.market]||{};
+  if(w.bid!=null)openOrderAt(-1,"market",w.bid)};
+ buy.onclick=()=>{const w=S.watch[S.market]||{};
+  if(w.ask!=null)openOrderAt(1,"market",w.ask)}})();
+const _updateLegendPos=updateLegend;
+updateLegend=function(b){_updateLegendPos(b);
+ try{renderLegendQuote()}catch(e){}};
+try{renderLegendQuote()}catch(e){}
+
 </script>
 </body>
 </html>
