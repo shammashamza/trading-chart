@@ -527,6 +527,60 @@ input[type=range]{accent-color:#2962ff}
 #feedState{color:#ff9800}
 #alertPop .ap-sym{color:#ff9800}
 @media (prefers-reduced-motion:reduce){#drawToolbar,#palettePop,#stepBanner{animation:none}}
+
+/* ===== landscape alignment fix =====
+   Landscape phones are wider than the 768px tablet breakpoint but short
+   (max-height:520px): they must behave like portrait phones — one view
+   fullscreen — not the tablet split that squeezed the chart into 2/3. */
+@media (max-height:520px) and (orientation:landscape){
+ /* chart view: fullscreen chart, no watchlist panel, no bottom nav */
+ body.view-chart #watchPanel{display:none!important}
+ body.view-chart #chartArea{display:flex!important;flex:1 1 auto;width:100%;min-width:0}
+ body.view-chart #bottomNav{display:none!important}
+ /* watchlist view: fullscreen readable rows, compact centered nav */
+ body:not(.view-chart) #chartArea{display:none!important}
+ body:not(.view-chart) #watchPanel{display:flex!important;flex:1 1 auto;width:auto;min-width:0;border-right:none}
+ body:not(.view-chart) #bottomNav{display:flex;left:50%;right:auto;transform:translateX(-50%);
+  width:min(560px,calc(100% - 24px));bottom:calc(6px + env(safe-area-inset-bottom));padding:4px}
+ body:not(.view-chart) #bottomNav button{min-height:44px}
+ #watchRows{padding-bottom:80px}
+ .wl-top,.wl-chips,#wlSearchRow{padding-left:calc(16px + env(safe-area-inset-left));
+  padding-right:calc(16px + env(safe-area-inset-right))}
+ .wrow{min-height:56px;padding:8px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left))}
+ .wrow .sym,.wrow .pr{font-size:18px}
+ .wrow .nm,.wrow .ch{font-size:14px}
+ /* top bar spans the full chart width, notch-safe */
+ #topBar{width:100%;padding-left:calc(8px + env(safe-area-inset-left));
+  padding-right:calc(8px + env(safe-area-inset-right))}
+ /* legend: padded clear of the left edge/notch, price + chip aligned
+    under the name (coin 26px + 7px gap) instead of clipped/overlapping */
+ #legend{top:8px;left:calc(14px + env(safe-area-inset-left));
+  max-width:calc(100% - 96px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+ #legend .lgname{font-size:17px;gap:7px}
+ #lgPrice{margin:1px 0 0 33px}
+ #lgQuote{margin:5px 0 0 33px}
+ #legend .indchip{margin:4px 0 0 33px;padding:2px 9px;background:var(--glass);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
+ #closedMarker{height:24px;padding:0 9px;align-self:center}
+ #barCounter{height:30px;min-width:30px}
+ /* floating pills compact + safe-area aware */
+ #chartPills,#drawPills{padding:5px calc(12px + env(safe-area-inset-right))
+  calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+ #favBar{right:env(safe-area-inset-right)}
+ /* sheets: centered bottom sheet, not the squeezed tablet dock */
+ .sheet{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 48px));min-width:0;
+  bottom:0;border-radius:24px 24px 0 0;max-height:96dvh}
+ #sheetBackdrop{background:rgba(19,23,34,.38)}
+}
+/* tablet landscape (taller than a phone): keep the split, but the
+   watchlist never drops below 300px and symbols don't truncate */
+@media (min-width:768px) and (max-width:1180px) and (min-height:601px){
+ #watchPanel{flex:0 0 clamp(300px,32vw,380px);width:clamp(300px,32vw,380px)}
+ .wrow{gap:10px;padding:10px 14px}
+ .wrow .coin{flex-basis:40px;width:40px;height:40px}
+ .wrow .sym,.wrow .pr{font-size:18px}
+ .wrow .nm,.wrow .ch{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -1000,7 +1054,8 @@ function resizeChartPreservingView(){
   else if(range)try{chart.timeScale().setVisibleLogicalRange(range)}catch(e){}}
  sizeOverlay()}
 new ResizeObserver(resizeChartPreservingView).observe($("chartwrap"));
-addEventListener("orientationchange",()=>setTimeout(resizeChartPreservingView,120));
+addEventListener("orientationchange",()=>{setTimeout(resizeChartPreservingView,120);
+ setTimeout(()=>{resizeChartPreservingView();drawOverlay()},380)});
 addEventListener("resize",resizeChartPreservingView);
 
 /* ============ drawings overlay ============ */
