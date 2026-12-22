@@ -581,6 +581,26 @@ input[type=range]{accent-color:#2962ff}
  .wrow .sym,.wrow .pr{font-size:18px}
  .wrow .nm,.wrow .ch{font-size:14px}
 }
+
+/* AI Analyst chat */
+#sidepanel.aichat{height:92dvh;display:flex;flex-direction:column}
+#sidepanel.aichat .aisub{color:var(--muted);font-size:12.5px;text-align:center;margin:-4px 0 8px}
+#aiMsgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px 12px;min-height:180px}
+.aimsg{max-width:88%;padding:11px 14px;border-radius:18px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.aimsg.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.aimsg.bot{align-self:flex-start;background:var(--card);color:var(--text);border-bottom-left-radius:6px}
+.aimsg .aiacts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.aimsg .aiacts button{border:1px solid var(--border);background:var(--panel);color:var(--blue);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;min-height:36px}
+.aityping{display:inline-flex;gap:4px;padding:4px 2px}.aityping i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:aib 1s infinite}
+.aityping i:nth-child(2){animation-delay:.15s}.aityping i:nth-child(3){animation-delay:.3s}
+@keyframes aib{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+#aichips{display:flex;gap:7px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+#aichips button{flex:0 0 auto;border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:8px 13px;font-size:13px;min-height:38px;color:var(--text)}
+#aiRow{display:flex;gap:8px;align-items:center;padding-bottom:4px}
+#aiInput{flex:1;border-radius:999px;padding:12px 16px;font-size:15px;background:var(--card);border:none;min-height:46px}
+#aiSend{width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:none;background:var(--blue);color:#fff;font-size:18px}
+#aiClear{border:none;background:transparent;color:var(--muted);font-size:13px;min-height:38px}
+@media(min-width:768px){#sidepanel.aichat{height:min(760px,92dvh)}}
 </style>
 </head>
 <body>
@@ -633,6 +653,7 @@ input[type=range]{accent-color:#2962ff}
    <div class="pill icons">
     <button id="drawBtn" aria-label="Drawings"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
     <button id="hubBtn" aria-label="Analysis hub"><svg viewBox="0 0 24 24"><path d="M4 15l6-6 4 4 6-7"/><path d="M4 21h16"/></svg></button>
+    <button id="aiBtn" aria-label="AI Analyst" onclick="openAI()"><svg viewBox="0 0 24 24"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4z"/><path d="M18.5 15l.8 2.2L21.5 18l-2.2.8-.8 2.2-.8-2.2L15.5 18l2.2-.8z"/></svg></button>
     <button id="moreBtn" aria-label="More">•••<span class="dot"></span></button>
    </div>
   </div>
@@ -4110,6 +4131,7 @@ openAnalysis=function(){_origOpenAnalysis();
    ${hcard("objects","Watchlists","openWatchlists()")}
    ${hcard("charttype","Snapshot / Export","openSnapshot()")}
    ${hcard("objects","Drawing templates","openTemplates()")}
+   ${hcard("alerts","AI Analyst","openAI()")}
    ${hcard("alerts","Help & gestures","openHelp()")}
   </div>
   <div class="note">Not available here (not faked): Level 2 depth, fundamentals, Pine editor, social/community, tick history beyond Deriv's feed.</div>
@@ -4585,6 +4607,204 @@ const _updateLegendPos=updateLegend;
 updateLegend=function(b){_updateLegendPos(b);
  try{renderLegendQuote()}catch(e){}};
 try{renderLegendQuote()}catch(e){}
+
+
+/* ============ AI Analyst (built-in, free, no key, no external calls) ============ */
+const AI={msgs:[],last:null,busy:false};
+const _openSheetAI=openSheet;openSheet=function(html){try{$("sidepanel").classList.remove("aichat")}catch(e){}_openSheetAI(html)};
+try{const _m=JSON.parse(localStorage.getItem("tc_ai_chat")||"[]");if(Array.isArray(_m))AI.msgs=_m.slice(-60)}catch(e){}
+function aiSave(){try{localStorage.setItem("tc_ai_chat",JSON.stringify(AI.msgs.slice(-60)))}catch(e){}}
+const aiEsc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const aiPick=(arr,seed)=>arr[Math.abs(seed||0)%arr.length];
+function aiTfLabel(){return (typeof TFS!=="undefined"&&TFS[S.tf])||(S.tf>=3600?(S.tf/3600)+"h":S.tf>=60?(S.tf/60)+"m":S.tf+"s")}
+function aiSession(t){const h=+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",hour:"2-digit",hour12:false}).format(new Date((t||Date.now()/1000)*1000));
+ if(h>=3&&h<11)return{name:"Asia",note:"usually range-building; London often sweeps the Asia range"};
+ if(h>=11&&h<16)return{name:"London",note:"trend expansion window; breakouts have follow-through more often"};
+ if(h>=16&&h<24)return{name:"New York",note:"highest volatility; reversals and news spikes are common"};
+ return{name:"Late / rollover",note:"thin liquidity; spreads widen and moves can be noisy"}}
+function aiSwings(c){const H=[],L=[];for(let i=2;i<c.length-2;i++){
+ if(c[i].high>c[i-1].high&&c[i].high>c[i-2].high&&c[i].high>=c[i+1].high&&c[i].high>=c[i+2].high)H.push({i,price:c[i].high,time:c[i].time});
+ if(c[i].low<c[i-1].low&&c[i].low<c[i-2].low&&c[i].low<=c[i+1].low&&c[i].low<=c[i+2].low)L.push({i,price:c[i].low,time:c[i].time})}
+ return{H,L}}
+function aiSortLevels(levels,price){const sup=[...new Set(levels.filter(v=>v<price).map(v=>+v.toFixed(8)))].sort((a,b)=>b-a);
+ const res=[...new Set(levels.filter(v=>v>price).map(v=>+v.toFixed(8)))].sort((a,b)=>a-b);return{sup,res}}
+function aiBiasScore(x){let s=0;const why=[];
+ if(x.price>x.ema9&&x.ema9>x.ema21){s+=22;why.push("price above EMA 9/21 (short-term uptrend)")}
+ else if(x.price<x.ema9&&x.ema9<x.ema21){s-=22;why.push("price below EMA 9/21 (short-term downtrend)")}
+ else why.push("EMAs are mixed — no clean short-term trend");
+ if(x.ema21>x.ema50){s+=14;why.push("EMA 21 above EMA 50 (bigger trend up)")}else{s-=14;why.push("EMA 21 below EMA 50 (bigger trend down)")}
+ if(x.price>x.vwap){s+=12;why.push("trading above VWAP (buyers in control today)")}else{s-=12;why.push("trading below VWAP (sellers in control today)")}
+ if(x.rsi!=null){if(x.rsi>=55&&x.rsi<=72){s+=12;why.push("RSI "+x.rsi.toFixed(0)+" — bullish momentum")}
+  else if(x.rsi>72){s-=6;why.push("RSI "+x.rsi.toFixed(0)+" — overbought, chase risk")}
+  else if(x.rsi<=45&&x.rsi>=28){s-=12;why.push("RSI "+x.rsi.toFixed(0)+" — bearish momentum")}
+  else if(x.rsi<28){s+=6;why.push("RSI "+x.rsi.toFixed(0)+" — oversold, bounce risk for shorts")}}
+ if(x.macdHist>0){s+=10;why.push("MACD histogram positive")}else{s-=10;why.push("MACD histogram negative")}
+ if(x.bos>0){s+=14;why.push("recent bullish BOS (close above swing high)")}
+ if(x.bos<0){s-=14;why.push("recent bearish BOS (close below swing low)")}
+ if(x.sweep>0){s+=12;why.push("liquidity sweep of lows then reclaim — long trap fuel")}
+ if(x.sweep<0){s-=12;why.push("liquidity sweep of highs then rejection — short trap fuel")}
+ if(x.pattern>0){s+=8;why.push(x.patternName||"bullish candle pattern")}
+ if(x.pattern<0){s-=8;why.push(x.patternName||"bearish candle pattern")}
+ return{score:Math.max(-100,Math.min(100,Math.round(s))),why}}
+function aiPlanCalc(dir,entry,sl,tp){const risk=Math.abs(entry-sl),rew=Math.abs(tp-entry);
+ return{risk,reward:rew,rr:risk?rew/risk:0}}
+function aiSizing(balance,riskPct,entry,stop){const riskAmt=balance*riskPct/100,dist=Math.abs(entry-stop);
+ return{riskAmt,dist,qty:dist?riskAmt/dist:0}}
+function aiContext(){const c=visibleCandles().slice(-300),m=MARKETS[S.market];
+ if(c.length<30)return null;
+ const closes=c.map(b=>b.close),price=closes[closes.length-1],last=c[c.length-1];
+ const e9=emaArr(closes,9),e21=emaArr(closes,21),e50=emaArr(closes,50);
+ const rsi=rsiArr(closes,14),atr=atrArr(c,14),vw=vwapArr(c),mc=macdArr(closes);
+ const sw=aiSwings(c),recentH=sw.H.slice(-6),recentL=sw.L.slice(-6);
+ const lv=aiSortLevels([...recentH.map(x=>x.price),...recentL.map(x=>x.price)],price);
+ // FVGs (3-candle imbalance), keep recent unfilled-ish
+ const fvgs=[];for(let i=2;i<c.length;i++){
+  if(c[i].low>c[i-2].high)fvgs.push({dir:1,lo:c[i-2].high,hi:c[i].low,mid:(c[i].low+c[i-2].high)/2,i});
+  if(c[i].high<c[i-2].low)fvgs.push({dir:-1,lo:c[i].high,hi:c[i-2].low,mid:(c[i].high+c[i-2].low)/2,i})}
+ const fvg=fvgs.filter(f=>f.i>c.length-60).slice(-3);
+ // BOS + sweep on last bars vs prior swings
+ let bos=0,sweep=0;const priorH=recentH.filter(x=>x.i<c.length-3).slice(-1)[0];
+ const priorL=recentL.filter(x=>x.i<c.length-3).slice(-1)[0];
+ for(const b of c.slice(-4)){if(priorH&&b.close>priorH.price)bos=1;if(priorL&&b.close<priorL.price)bos=-1;
+  if(priorL&&b.low<priorL.price&&b.close>priorL.price)sweep=1;
+  if(priorH&&b.high>priorH.price&&b.close<priorH.price)sweep=-1}
+ // candle pattern last 2
+ let pattern=0,patternName="";const a=c[c.length-2],b=last,body=Math.abs(b.close-b.open),range=(b.high-b.low)||1e-9;
+ const lowerWick=Math.min(b.open,b.close)-b.low,upperWick=b.high-Math.max(b.open,b.close);
+ if(body/range<0.1){patternName="doji — indecision"}
+ else if(b.close>b.open&&a.close<a.open&&b.close>a.open&&b.open<a.close){pattern=1;patternName="bullish engulfing"}
+ else if(b.close<b.open&&a.close>a.open&&b.close<a.open&&b.open>a.close){pattern=-1;patternName="bearish engulfing"}
+ else if(lowerWick>body*2&&upperWick<body){pattern=1;patternName="pin bar / hammer (long lower wick)"}
+ else if(upperWick>body*2&&lowerWick<body){pattern=-1;patternName="shooting star (long upper wick)"}
+ const ctx={c,m,price,last,ema9:e9[e9.length-1],ema21:e21[e21.length-1],ema50:e50[e50.length-1],
+  vwap:vw[vw.length-1],rsi:rsi[rsi.length-1],atr:atr[atr.length-1]||range,
+  macd:mc.macd[mc.macd.length-1],macdSig:mc.signal[mc.signal.length-1],macdHist:mc.hist[mc.hist.length-1],
+  sup:lv.sup,res:lv.res,fvg,bos,sweep,pattern,patternName,
+  session:aiSession(last.time),closed:!S.replay.on&&typeof isMarketClosed==="function"&&isMarketClosed(S.market),
+  change:typeof watchChange==="function"?watchChange(S.market):null};
+ ctx.bias=aiBiasScore(ctx);return ctx}
+function aiPlan(ctx){const dir=ctx.bias.score>=15?1:ctx.bias.score<=-15?-1:0;
+ if(!dir)return null;const dec=ctx.m.dec,atr=ctx.atr||ctx.price*0.001;
+ const f=ctx.fvg.filter(x=>x.dir===dir).slice(-1)[0];
+ let entry,why;
+ if(f&&Math.abs(f.mid-ctx.price)<atr*2.5){entry=f.mid;why="limit at the "+(dir>0?"bullish":"bearish")+" FVG midpoint"}
+ else{entry=dir>0?Math.min(ctx.price,ctx.ema21+atr*0.2):Math.max(ctx.price,ctx.ema21-atr*0.2);
+  why="pullback toward EMA 21 — do not chase market here"}
+ const swing=dir>0?(ctx.sup[0]||entry-atr*1.2):(ctx.res[0]||entry+atr*1.2);
+ let sl=dir>0?Math.min(swing-atr*0.15,entry-atr*0.7):Math.max(swing+atr*0.15,entry+atr*0.7);
+ const risk=Math.abs(entry-sl);
+ const levelTp=dir>0?ctx.res.find(v=>v>entry+risk*1.2):ctx.sup.find(v=>v<entry-risk*1.2);
+ const tp=levelTp||entry+dir*risk*2.5;
+ const calc=aiPlanCalc(dir,entry,sl,tp);
+ const bal=S.replay.balance||100,riskPct=S.replay.riskPct||1;
+ const size=aiSizing(bal,riskPct,entry,sl);
+ return{dir,entry,sl,tp,why,...calc,balance:bal,riskPct,...size,dec}}
+function aiIntent(q){const t=" "+q.toLowerCase()+" ";
+ if(/position size|sizing|how much.*risk|lot size|qty/.test(t))return"sizing";
+ if(/compare|strongest|weakest|which symbol|best symbol/.test(t))return"compare";
+ if(/level|support|resistance|s\/r/.test(t))return"levels";
+ if(/entry|trade plan|plan|where.*(buy|sell)|setup/.test(t))return"plan";
+ if(/long or short|bias|direction|buy or sell|bullish|bearish/.test(t))return"bias";
+ if(/rsi|macd|ema|vwap|indicator/.test(t))return"indicators";
+ if(/trend/.test(t))return"trend";
+ if(/momentum/.test(t))return"momentum";
+ if(/volatil|atr|range today/.test(t))return"volatility";
+ if(/session|london|new york|asia|when.*trade/.test(t))return"session";
+ if(/backtest|replay|test.*strateg/.test(t))return"backtest";
+ if(/draw|trendline|fib|tool/.test(t))return"drawing";
+ if(/alert/.test(t))return"alert";
+ if(/^(hi|hello|hey|salam|assalam)/.test(t.trim()))return"hello";
+ if(/analy|overview|what.*see|chart|gold|xau|nasdaq|spx|eur|btc|eth|price/.test(t))return"analyze";
+ return"fallback"}
+function aiReply(q){const ctx=aiContext(),intent=aiIntent(q);
+ const seed=q.length+new Date().getMinutes();
+ if(!ctx)return{text:"I need a few more candles on this chart before I can read it. Let the feed load, then ask me again.",actions:[]};
+ const m=ctx.m,dec=m.dec,F=v=>fmt(v,dec),tf=aiTfLabel();
+ const head=`${m.label} ${tf} · ${F(ctx.price)}${ctx.change?` (${ctx.change.pct>=0?"+":""}${ctx.change.pct.toFixed(2)}% today)`:""}${ctx.closed?" · ● Market closed":""} · ${qatarTime(Date.now()/1000)} Qatar`;
+ const plan=aiPlan(ctx);AI.last={ctx,plan};
+ const acts=[{label:"Draw levels",fn:"aiDrawLevels()"},{label:"Alert at key level",fn:"aiAlertLevel()"}];
+ if(plan)acts.push({label:(plan.dir>0?"Long":"Short")+" position plan",fn:"aiPlanPosition()"});
+ const biasTxt=ctx.bias.score>=40?"bullish":ctx.bias.score>=15?"leaning bullish":ctx.bias.score<=-40?"bearish":ctx.bias.score<=-15?"leaning bearish":"neutral / ranging";
+ const reasons=ctx.bias.why.slice(0,5).map(w=>"• "+w).join("\n");
+ const levelsTxt=`Resistance above: ${ctx.res.slice(0,3).map(F).join(" · ")||"—"}\nSupport below: ${ctx.sup.slice(0,3).map(F).join(" · ")||"—"}`+
+  (ctx.fvg.length?`\nFVG zone: ${ctx.fvg.map(f=>F(f.lo)+"–"+F(f.hi)).join(" · ")}`:"");
+ const planTxt=plan?`${plan.dir>0?"LONG":"SHORT"} plan (${plan.why}):\nEntry ${F(plan.entry)} · SL ${F(plan.sl)} · TP ${F(plan.tp)}\nR:R 1:${plan.rr.toFixed(2)} · risk $${plan.riskAmt.toFixed(2)} (${plan.riskPct}% of $${plan.balance}) · qty ${fmt(plan.qty,4)}\nWait for price to come to entry and confirm (sweep/rejection) — a plan is not a signal.`:
+  "No clean plan right now — bias is neutral. Better: wait for a sweep of "+(ctx.sup[0]?F(ctx.sup[0]):"support")+" or "+(ctx.res[0]?F(ctx.res[0]):"resistance")+", then a BOS + FVG in that direction. No trade is a position.";
+ switch(intent){
+  case"hello":return{text:`${aiPick(["Hey Shammas.","Salam Shammas.","Hello."],seed)} I'm reading ${m.label} ${tf} live. Ask me to analyze, long or short, key levels, or a trade plan.`,actions:acts};
+  case"bias":return{text:`${head}\nBias score ${ctx.bias.score>0?"+":""}${ctx.bias.score}/100 — ${biasTxt}.\n${reasons}\n${ctx.bias.score>=15?"Prefer longs on pullbacks, not chasing green candles.":ctx.bias.score<=-15?"Prefer shorts on rallies, not chasing red candles.":"Range conditions — fade the edges or wait for a break."}`,actions:acts};
+  case"levels":return{text:`${head}\n${levelsTxt}\nNearest decision points: ${ctx.res[0]?"break/hold above "+F(ctx.res[0])+" opens upside":"—"}${ctx.sup[0]?"; lose "+F(ctx.sup[0])+" and sellers take over":""}.`,actions:acts};
+  case"plan":return{text:`${head}\n${planTxt}`,actions:acts};
+  case"indicators":return{text:`${head}\nEMA 9 ${F(ctx.ema9)} · EMA 21 ${F(ctx.ema21)} · EMA 50 ${F(ctx.ema50)}\nVWAP ${F(ctx.vwap)} — price is ${ctx.price>ctx.vwap?"above (buyers)":"below (sellers)"}\nRSI 14: ${ctx.rsi==null?"—":ctx.rsi.toFixed(1)} ${ctx.rsi>70?"(overbought)":ctx.rsi<30?"(oversold)":""}\nMACD hist ${fmt(ctx.macdHist,dec)} (${ctx.macdHist>0?"bullish":"bearish"} momentum)\nATR ${F(ctx.atr)} per ${tf} candle — use it to size stops beyond noise.`,actions:acts};
+  case"trend":return{text:`${head}\nTrend: ${biasTxt} (score ${ctx.bias.score>0?"+":""}${ctx.bias.score}). EMA stack ${ctx.ema9>ctx.ema21&&ctx.ema21>ctx.ema50?"9>21>50 aligned up":ctx.ema9<ctx.ema21&&ctx.ema21<ctx.ema50?"9<21<50 aligned down":"mixed / transitioning"}. ${ctx.bos>0?"Last structure break was bullish BOS.":ctx.bos<0?"Last structure break was bearish BOS.":"No recent BOS — structure is sideways."}`,actions:acts};
+  case"momentum":return{text:`${head}\nMomentum: RSI ${ctx.rsi==null?"—":ctx.rsi.toFixed(1)}, MACD histogram ${ctx.macdHist>0?"positive":"negative"}${ctx.patternName?", last candle: "+ctx.patternName:""}. ${Math.abs(ctx.bias.score)>=40?"Momentum and trend agree — pullbacks are entries, chasing is not.":"Momentum is not one-sided; expect chop around VWAP "+F(ctx.vwap)+"."}.`,actions:acts};
+  case"volatility":return{text:`${head}\nATR (${tf}) is ${F(ctx.atr)} — a normal candle moves about that much. Stop distance under ~0.7×ATR (${F(ctx.atr*0.7)}) is inside noise. ${ctx.session.name} session: ${ctx.session.note}.`,actions:acts};
+  case"session":return{text:`Now ${qatarTime(Date.now()/1000)} Qatar — ${ctx.session.name} session. ${ctx.session.note}.\nLondon ~11:00 and New York ~16:30 Qatar are your two quality windows for Gold/US100. Avoid the first minutes of red-folder news.`,actions:[{label:"Economic calendar",fn:"openCalendar()"}]};
+  case"compare":{const rows=Object.keys(MARKETS).map(k=>({k,ch:watchChange(k),closed:isMarketClosed(k)}))
+    .filter(r=>r.ch).sort((a,b)=>b.ch.pct-a.ch.pct);
+   if(!rows.length)return{text:"Watchlist data is still loading — ask again in a few seconds.",actions:[]};
+   return{text:"Today vs day open:\n"+rows.map(r=>`${MARKETS[r.k].label} ${r.ch.pct>=0?"+":""}${r.ch.pct.toFixed(2)}%${r.closed?" (closed)":""}`).join("\n")+
+    `\nStrongest: ${MARKETS[rows[0].k].label}. Weakest: ${MARKETS[rows[rows.length-1].k].label}. Trade strength with trend, not against it.`,actions:[{label:"Open screener",fn:"openScreener()"}]}}
+  case"sizing":{const nums=(q.match(/[\d,]*\.?\d+/g)||[]).map(x=>+x.replace(/,/g,""));
+   let bal=nums.find(n=>n>=50&&n!==ctx.price)||S.replay.balance||100;
+   let pct=(q.match(/(\d+(?:\.\d+)?)\s*%/)||[])[1];pct=pct?+pct:(S.replay.riskPct||1);
+   let entry=plan?plan.entry:ctx.price,stop=plan?plan.sl:ctx.price-ctx.atr;
+   const prices=nums.filter(n=>Math.abs(n-ctx.price)/ctx.price<0.2);
+   if(prices.length>=2){entry=prices[0];stop=prices[1]}
+   const sz=aiSizing(bal,pct,entry,stop);
+   return{text:`Position sizing: balance $${fmt(bal)} · risk ${pct}% = $${sz.riskAmt.toFixed(2)}\nEntry ${F(entry)} · Stop ${F(stop)} · distance ${F(sz.dist)}\nQty = ${sz.riskAmt.toFixed(2)} / ${F(sz.dist)} = ${fmt(sz.qty,4)} units.\nTell me your own numbers like "size 500 balance 1% entry ${F(ctx.price)} stop ${F(ctx.price-ctx.atr)}".`,actions:acts}}
+  case"backtest":return{text:`Test it before trusting it: Bar replay (blind random start = no hindsight) for manual practice, or Strategy Tester for SMC Sweep + FVG 3R / Trend A/A+ numbers. Grade A/A+ only, 1% risk, SL-first on same candle.`,actions:[{label:"Open replay",fn:"closeSheets();startReplay()"},{label:"Run backtest",fn:"closeSheets();toggleTester()"}]};
+  case"drawing":return{text:`Drawings: pencil button → star favorites → show on chart. Trendline/Fib/Rectangle extend into future whitespace; tap a drawing to select, drag blue handles, hold body to move it. Long/Short position shows PnL/Qty/RR live. I can draw S/R levels for you:`,actions:acts};
+  case"alert":{const lvl=ctx.bias.score>=0?(ctx.res[0]||ctx.price+ctx.atr):(ctx.sup[0]||ctx.price-ctx.atr);
+   AI.last.alertPrice=lvl;
+   return{text:`Suggested alert: ${F(lvl)} — ${ctx.bias.score>=0?"resistance break":"support break"} level. Popup fires when a candle touches the line.`,actions:[{label:"Create alert at "+F(lvl),fn:"aiAlertLevel()"}]}}
+  case"analyze":return{text:`${head}\n${aiPick(["Here's my read:","Reading the chart:","My take:"],seed)} ${biasTxt}, score ${ctx.bias.score>0?"+":""}${ctx.bias.score}/100.\n${reasons}\n${levelsTxt}\n${planTxt}`,actions:acts};
+  default:return{text:`I read your live chart (${m.label} ${tf} now). Try:\n• "Analyze" — full read\n• "Long or short?" — bias score\n• "Key levels" / "Trade plan"\n• "Indicators" / "Compare symbols"\n• "Position size 500 balance 1%"\n• "Backtest" / "Alert suggestion"`,actions:acts}}}
+function aiRenderMsgs(){const el=$("aiMsgs");if(!el)return;
+ el.innerHTML=AI.msgs.map(msg=>`<div class="aimsg ${msg.role==="me"?"me":"bot"}">${aiEsc(msg.text)}`+
+  (msg.actions&&msg.actions.length?`<div class="aiacts">${msg.actions.map(a=>`<button onclick="${a.fn}">${aiEsc(a.label)}</button>`).join("")}</div>`:"")+
+  `</div>`).join("");
+ el.scrollTop=el.scrollHeight}
+function openAI(){const p=$("sidepanel");
+ openSheet(sheetHead("AI Analyst")+
+ `<div class="aisub">Built-in analyst · reads your live chart · free, no key · not financial advice</div>
+  <div id="aiMsgs"></div>
+  <div id="aichips">${["Analyze","Long or short?","Key levels","Trade plan","Indicators","Compare symbols","Backtest"].map(c=>`<button onclick="aiAsk('${c}')">${c}</button>`).join("")}</div>
+  <div id="aiRow"><button id="aiClear" onclick="aiClear()">Clear</button>
+   <input id="aiInput" placeholder="Ask about ${MARKETS[S.market].label}…" autocomplete="off"
+    onkeydown="if(event.key==='Enter')aiSend()">
+   <button id="aiSend" aria-label="Send" onclick="aiSend()">↑</button></div>`);
+ p.classList.add("aichat");p.dataset.kind="ai";
+ if(!AI.msgs.length){const r=aiReply("analyze");
+  AI.msgs.push({role:"bot",text:"Salam Shammas — I read your live chart, no key needed.\n"+r.text,actions:r.actions});aiSave()}
+ aiRenderMsgs();setTimeout(()=>{const i=$("aiInput");if(i&&innerWidth>768)i.focus()},350)}
+function aiClear(){AI.msgs=[];aiSave();aiRenderMsgs()}
+function aiAsk(q){const i=$("aiInput");if(i)i.value=q;aiSend()}
+function aiSend(){if(AI.busy)return;const i=$("aiInput"),q=(i.value||"").trim();if(!q)return;
+ i.value="";AI.msgs.push({role:"me",text:q});aiSave();aiRenderMsgs();AI.busy=true;
+ const el=$("aiMsgs");el.insertAdjacentHTML("beforeend",`<div class="aimsg bot" id="aiTyping"><span class="aityping"><i></i><i></i><i></i></span></div>`);
+ el.scrollTop=el.scrollHeight;
+ setTimeout(()=>{const r=aiReply(q);AI.busy=false;
+  AI.msgs.push({role:"bot",text:r.text,actions:r.actions});AI.msgs=AI.msgs.slice(-60);aiSave();
+  if($("sidepanel").dataset.kind==="ai")aiRenderMsgs()},450+Math.random()*350)}
+function aiDrawLevels(){const ctx=AI.last&&AI.last.ctx||aiContext();if(!ctx)return;
+ const list=S.drawings[S.market]=S.drawings[S.market]||[],t=ctx.last.time;let added=0;
+ for(const price of[...ctx.res.slice(0,2),...ctx.sup.slice(0,2)]){
+  if(list.some(d=>d.type==="horizontal"&&Math.abs(d.pts[0].price-price)<ctx.atr*0.05))continue;
+  list.push({type:"horizontal",pts:[{time:t,price}]});added++}
+ saveDrawings();drawOverlay();closeSheets();toast(added?added+" level lines drawn":"Levels already on chart")}
+function aiAlertLevel(){const ctx=AI.last&&AI.last.ctx||aiContext();if(!ctx)return;
+ const price=(AI.last&&AI.last.alertPrice)||(ctx.bias.score>=0?(ctx.res[0]||ctx.price+ctx.atr):(ctx.sup[0]||ctx.price-ctx.atr));
+ pushAlert(price,"crossing",false);closeSheets();
+ toast("Alert created at "+fmt(price,ctx.m.dec))}
+function aiPlanPosition(){const plan=AI.last&&AI.last.plan;if(!plan){toast("No clean plan right now");return}
+ const ctx=AI.last.ctx,t=ctx.last.time,step=S.tf||900;
+ const list=S.drawings[S.market]=S.drawings[S.market]||[];
+ list.push({type:plan.dir>0?"longpos":"shortpos",
+  pts:[{time:t,price:plan.entry},{time:t,price:plan.sl},{time:t,price:plan.tp}],
+  posEndTime:t+step*20,riskAmt:plan.riskAmt,acct:plan.balance,riskPct:plan.riskPct});
+ saveDrawings();drawOverlay();closeSheets();
+ toast((plan.dir>0?"Long":"Short")+" plan drawn · R:R 1:"+plan.rr.toFixed(2))}
 
 </script>
 </body>
