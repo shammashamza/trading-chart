@@ -2564,6 +2564,7 @@ function setDrawingWidth(n){const d=selDrawing();if(!d)return;d.width=n;saveDraw
  $("palettePop").style.display="none";refreshDrawUI();drawOverlay()}
 function cloneDrawing(){const d=selDrawing();if(!d)return;
  const copy=JSON.parse(JSON.stringify(d));delete copy.posClosed;
+ delete copy.posActive;delete copy.posActivatedAt;delete copy.posBornReplayTime;
  copy.pts.forEach(p=>{p.time+=S.tf*3});
  drawings().push(copy);selIdx=drawings().length-1;saveDrawings();refreshDrawUI();drawOverlay();toast("Drawing cloned")}
 function deleteSelected(){if(selIdx<0)return;drawings().splice(selIdx,1);selIdx=-1;
@@ -2585,7 +2586,8 @@ function toggleDrawingFlag(k){const d=selDrawing();if(!d)return;d[k]=!d[k];
  toast(`${toolLabel(d.type)} ${k==="locked"?(d.locked?"locked":"unlocked"):(d.hidden?"hidden":"shown")}`)}
 function reverseDrawing(){const d=selDrawing();if(!d)return;
  if(d.type==="longpos"||d.type==="shortpos"){d.type=d.type==="longpos"?"shortpos":"longpos";
-  const t=d.pts[1];d.pts[1]=d.pts[2];d.pts[2]=t;delete d.posClosed}
+  const t=d.pts[1];d.pts[1]=d.pts[2];d.pts[2]=t;delete d.posClosed;
+  delete d.posActive;delete d.posActivatedAt;delete d.posBornReplayTime}
  else d.pts.reverse();
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
 function openDrawingSettings(){const d=selDrawing();if(!d)return;
@@ -4362,6 +4364,12 @@ function posTouch(dir,entry,stop,target,price,bar){
  if(dir>0){if(price<=stop)return"stop";if(price>=target)return"target"}
  else{if(price>=stop)return"stop";if(price<=target)return"target"}
  return null}
+function posEntryTouched(entry,prev,cur,tick,bar){
+ if(bar)return bar.low<=entry&&entry<=bar.high;
+ if(cur==null||!isFinite(cur))return false;
+ if(Math.abs(cur-entry)<=(tick||0)*1.01)return true;
+ if(prev==null||!isFinite(prev))return false;
+ return (prev-entry)*(cur-entry)<=0&&prev!==cur}
 /*ENDPOSMATH*/
 const posFmtAmt=v=>{const r=Math.round(v*100)/100;
  return Number.isInteger(r)?fmt(r,0):fmt(r,2)};
@@ -4393,8 +4401,61 @@ handlePoints=function(d){
   return[{x:g.x1,y:g.yS,i:1,shape:"sq"},{x:g.x1,y:g.yE,i:0,shape:"circ"},
          {x:g.x2,y:g.yE,i:3,shape:"sq"},{x:g.x1,y:g.yT,i:2,shape:"sq"}]}
  return _handlePointsPrev(d)};
+/* ---- pending -> active: zones fade light until price taps entry ---- */
+const posPrevPx=new WeakMap(),posSeenPending=new WeakSet();
+function posFadeOn(d){return d.posFade!==false}
+function posIsPending(d){return d.posActive===false&&!d.posClosed}
+function normalizePosState(d){
+ if(d.posActive===undefined){
+  if(d.posClosed)d.posActive=true;
+  else if(S.replay.on){d.posActive=false;
+   const bar=S.candles[S.replay.idx];
+   if(bar)d.posBornReplayTime=bar.time;
+   const cur=lastPrice();
+   if(cur!=null&&Math.abs(cur-d.pts[0].price)<=posTickSize(S.market)*1.01){
+    d.posActive=true;d.posActivatedAt=bar?bar.time:Math.floor(Date.now()/1000)}}
+  else{const cur=lastPrice();
+   d.posActive=cur!=null&&Math.abs(cur-d.pts[0].price)<=posTickSize(S.market)*1.01;
+   if(d.posActive)d.posActivatedAt=Math.floor(Date.now()/1000)}
+  setTimeout(()=>{try{saveDrawings()}catch(e){}},0)}
+ if(posIsPending(d))posSeenPending.add(d);
+ return d}
+function updatePosActivation(d){
+ normalizePosState(d);
+ if(d.posActive||d.posClosed)return true;
+ const entry=d.pts[0].price,tick=posTickSize(S.market);
+ let touched=false,at=Math.floor(Date.now()/1000);
+ if(S.replay.on){const bar=S.candles[S.replay.idx];
+  if(!bar||bar.time<d.pts[0].time)return false;
+  if(d.posBornReplayTime==null)d.posBornReplayTime=bar.time;
+  if(bar.time<=d.posBornReplayTime){
+   const cur=lastPrice();
+   touched=cur!=null&&Math.abs(cur-entry)<=tick*1.01}
+  else touched=posEntryTouched(entry,null,null,tick,bar);
+  at=bar.time}
+ else{if(d.pts[0].time>Math.floor(Date.now()/1000)+(S.tf||60))return false;
+  const cur=lastPrice(),prev=posPrevPx.get(d);
+  touched=posEntryTouched(entry,prev,cur,tick,null);
+  if(cur!=null&&isFinite(cur))posPrevPx.set(d,cur)}
+ if(!touched)return false;
+ d.posActive=true;d.posActivatedAt=at;
+ try{saveDrawings()}catch(e){}
+ if(posSeenPending.has(d)){posSeenPending.delete(d);haptic();
+  toast("Entry tapped \u2014 position active")}
+ return true}
+function resetPosPending(){const d=selDrawing();if(!d)return;
+ const cur=lastPrice();
+ if(cur!=null&&Math.abs(cur-d.pts[0].price)<=posTickSize(S.market)*1.01){
+  toast("Price is at entry \u2014 position stays active");return}
+ delete d.posClosed;d.posActive=false;delete d.posActivatedAt;
+ if(S.replay.on){const bar=S.candles[S.replay.idx];
+  if(bar)d.posBornReplayTime=bar.time}
+ posPrevPx.delete(d);posSeenPending.add(d);
+ saveDrawings();closeSheets();drawOverlay();
+ toast("Reset to pending \u2014 zones fade until price taps entry")}
 function checkPosClosed(d){
  if(d.posClosed)return;
+ if(!updatePosActivation(d))return; /* SL/TP before entry: still pending, no close */
  const dir=d.type==="longpos"?1:-1,entry=d.pts[0].price,
   stop=d.pts[1].price,target=(d.pts[2]||d.pts[1]).price;
  let hit=null,at=null;
@@ -4420,11 +4481,13 @@ function renderPosScaleLabels(){
  const dec=MARKETS[S.market].dec,items=[];
  if(!hideDrawings)drawings().forEach((d,idx)=>{
   if(d.hidden||(d.type!=="longpos"&&d.type!=="shortpos"))return;
-  items.push({key:idx+"s",price:d.pts[1].price,color:"#f23645"});
+  normalizePosState(d);
+  const pend=posIsPending(d)&&posFadeOn(d);
+  items.push({key:idx+"s",price:d.pts[1].price,color:pend?"#b2b5be":"#f23645"});
   items.push({key:idx+"e",price:d.pts[0].price,color:"#787b86"});
-  items.push({key:idx+"t",price:(d.pts[2]||d.pts[1]).price,color:"#089981"})});
+  items.push({key:idx+"t",price:(d.pts[2]||d.pts[1]).price,color:pend?"#b2b5be":"#089981"})});
  const sig=S.market+"|"+SP.position+"|"+
-  items.map(i=>i.key+":"+i.price).join(",");
+  items.map(i=>i.key+":"+i.price+":"+i.color).join(",");
  if(sig!==posScaleSig){posScaleSig=sig;
   posLayer.innerHTML=items.map(i=>
    `<div class="posscale" data-poskey="${i.key}" style="background:${i.color}">${fmt(i.price,dec)}</div>`).join("")}
@@ -4478,23 +4541,29 @@ function drawPositions(ctx,W,H){
   const c=posCalc(dir,entry,stop,target,d.riskAmt,cur,posTickSize(S.market));
   const pnl=closed?closed.pnl:c.pnl,qty=closed?closed.qty:c.qty,
    rr=closed?closed.rr:c.rr;
+  const pending=posIsPending(d)&&posFadeOn(d);
+  const zoneA=pending?.07:.32;
   ctx.save();ctx.globalAlpha=d.opacity==null?1:d.opacity;
-  ctx.fillStyle="rgba(242,54,69,.20)";
+  ctx.fillStyle=`rgba(242,54,69,${zoneA})`;
   ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
-  ctx.fillStyle="rgba(8,153,129,.20)";
+  ctx.fillStyle=`rgba(8,153,129,${zoneA})`;
   ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
-  ctx.strokeStyle="#787b86";ctx.lineWidth=1;ctx.setLineDash([2,3]);
+  ctx.strokeStyle=pending?"#b2b5be":"#434651";ctx.lineWidth=pending?1:1.5;
+  ctx.setLineDash(pending?[5,4]:[2,3]);
   ctx.beginPath();ctx.moveTo(g.x1,g.yE);ctx.lineTo(g.x2,g.yE);
   ctx.stroke();ctx.setLineDash([]);
   if(idx===selIdx){
    if(d.posLabels!==false){
     posPill(ctx,[`Stop: ${fmt(c.stopDist,dec)} (${c.stopPct.toFixed(3)}%) ${fmt(c.stopTicks,1)}, Amount: ${posFmtAmt(c.stopAmount)}`],
-     g.x1,g.yS+(g.yS<g.yE?-26:4),"#f23645",W);
-    posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,0)}`,
+     g.x1,g.yS+(g.yS<g.yE?-26:4),pending?"#9aa0ae":"#f23645",W);
+    if(pending)posPill(ctx,[`Pending entry \u00b7 ${fmt(entry,dec)}`,
+     `Qty: ${fmt(qty,0)} \u00b7 Risk/reward ratio: ${posTrim(rr,2)}`],
+     g.x1,g.yE-4,"#787b86",W);
+    else posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,0)}`,
      `Risk/reward ratio: ${posTrim(rr,2)}`],
      g.x1,g.yE-4,pnl>=0?"#089981":"#f23645",W);
     posPill(ctx,[`Target: ${fmt(c.targetDist,dec)} (${c.targetPct.toFixed(3)}%) ${fmt(c.targetTicks,1)}, Amount: ${posFmtAmt(c.targetAmount)}`],
-     g.x1,g.yT+(g.yT<g.yE?-26:4),"#089981",W)}
+     g.x1,g.yT+(g.yT<g.yE?-26:4),pending?"#9aa0ae":"#089981",W)}
    for(const h of handlePoints(d)){
     if(h.x==null||h.y==null)continue;
     ctx.fillStyle="#fff";ctx.strokeStyle="#2962ff";ctx.lineWidth=2;
@@ -4505,6 +4574,7 @@ function drawPositions(ctx,W,H){
    if(!isBlind()){
     posPill(ctx,[posDateTxt(d.pts[0].time,false)],g.x1-10,H-26,"#2962ff",W+72);
     posPill(ctx,[posDateTxt(d.posEndTime,true)],g.x2-70,H-26,"#2962ff",W+72)}}
+  else if(pending)posPill(ctx,["Pending entry"],g.x1,g.yE-11,"#787b86",W);
   ctx.restore()});
  renderPosScaleLabels()}
 const _drawOverlayPos=drawOverlay;
@@ -4523,12 +4593,14 @@ function reopenPosition(){const d=selDrawing();if(!d)return;
  toast("Position reopened — closes again if price touches stop/target")}
 const _openDrawingMenuPos=openDrawingMenu;
 openDrawingMenu=function(){const d=selDrawing();
- if(!d||(d.type!=="longpos"&&d.type!=="shortpos")||!d.posClosed)
+ if(!d||(d.type!=="longpos"&&d.type!=="shortpos")||
+    (!d.posClosed&&!d.posActive))
   return _openDrawingMenuPos();
  const label=toolLabel(d.type),p0=d.pts[0];
  openSheet(ctxHead()+
   ctxRow(CICO.alert,`Add alert on ${label.toLowerCase()}…`,`openCreateAlert(${p0?p0.price:0})`)+
-  ctxRow("",`Reopen position`,"reopenPosition()")+
+  (d.posClosed?ctxRow("",`Reopen position`,"reopenPosition()"):"")+
+  ctxRow("","Reset to pending","resetPosPending()")+
   ctxRow(CICO.clone,`Clone`,"closeSheets();cloneDrawing()")+
   ctxRow("",`Reverse`,"reverseDrawing()")+
   ctxRow("",`Object tree…`,"openObjectTree()")+
@@ -4556,11 +4628,13 @@ openDrawingSettings=function(){const d=selDrawing();
   fld("psRiskPct","Risk %",d.riskPct||S.replay.riskPct||1)+
   fld("psRiskAmt","Risk amount ($) — Qty = Amount / stop distance",d.riskAmt)+
   `<div class="note">Qty ${fmt(c.qty,0)} · Risk/reward ${posTrim(c.rr,2)} · `+
-  `${d.posClosed?"Closed":"Open"} PnL ${posFmtPnl(d.posClosed?d.posClosed.pnl:c.pnl)} · `+
+  `${d.posClosed?"Closed":posIsPending(d)?"Pending entry":"Open"}${posIsPending(d)?"":" PnL "+posFmtPnl(d.posClosed?d.posClosed.pnl:c.pnl)} · `+
   `Stop ${fmt(c.stopTicks,1)} ticks · Target ${fmt(c.targetTicks,1)} ticks. `+
   `Editing account/risk % recalculates the risk amount unless you also `+
   `edit the amount directly.</div>`+
-  `<label class="chk"><input type="checkbox" id="psLabels" ${d.posLabels!==false?"checked":""}> Show labels</label>`+
+  `<label class="chk"><input type="checkbox" id="psLabels" ${d.posLabels!==false?"checked":""}> Show labels</label>
+   <label class="chk"><input type="checkbox" id="psFade" ${d.posFade!==false?"checked":""}> Fade until entry (zones go dark when price taps entry)</label>
+   <div class="note">State: ${d.posClosed?"Closed":posIsPending(d)?"Pending entry \u2014 zones faded":"Active \u2014 entry tapped"}</div>`+
   (d.posClosed?`<button class="primary" onclick="reopenPosition()">Reopen position</button>`:"")+
   `<div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
    <button class="black" onclick="applyPosSettings()">Ok</button></div>`);
@@ -4581,6 +4655,7 @@ function applyPosSettings(){const d=selDrawing();if(!d)return;
  if(amt>0&&Math.abs(amt-d.riskAmt)>1e-9)d.riskAmt=amt;
  else if(acctChanged)d.riskAmt=Math.max(.01,acct*pct/100);
  d.posLabels=$("psLabels").checked;
+ d.posFade=$("psFade").checked;
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
 /* ---- legend SELL/BUY quote boxes (real bid/ask only) ---- */
 function renderLegendQuote(){
