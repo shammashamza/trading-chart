@@ -93,6 +93,10 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #legend .coin{flex:0 0 26px;width:26px;height:26px;font-size:12px}
 #feedDot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#f5a623}
 #feedDot.live{background:#089981}
+#feedDot.closed{background:#787b86}
+#closedMarker{display:none;align-items:center;gap:6px;flex:0 0 auto;height:26px;padding:0 10px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+#closedMarker .cdot{width:7px;height:7px;border-radius:50%;background:#f23645;flex:0 0 7px}
+.closedtag{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.3px;vertical-align:2px}
 #feedState{display:none;font-size:10px;font-weight:700;letter-spacing:.6px;color:#f5a623}
 #legend .indchip{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;margin-top:9px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:3px 11px;font-size:14px;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;transition:transform .15s ease}
 #backBtn{position:absolute;top:12px;right:12px;z-index:5}
@@ -548,7 +552,7 @@ input[type=range]{accent-color:#2962ff}
   <div id="chartwrap">
    <div id="watermark"></div><div id="chart"></div><canvas id="overlay"></canvas>
    <div id="legend">
-    <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="barCounter" title="Bar counter"><span id="barCounterIn">--</span></span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
+    <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="barCounter" title="Bar counter"><span id="barCounterIn">--</span></span><span id="closedMarker" title="Market closed"><span class="cdot"></span>Closed</span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
     <div id="lgPrice"></div>
     <div id="lgQuote" style="display:none"><button class="lgq sell" id="lgSell" aria-label="Sell at bid"><span class="p" id="lgSellP"></span><span class="t">SELL</span></button><span class="lgspread" id="lgSpread"></span><button class="lgq buy" id="lgBuy" aria-label="Buy at ask"><span class="p" id="lgBuyP"></span><span class="t">BUY</span></button></div>
     <button class="indchip" id="indChip"><span>⌄</span><span id="indCount">0</span></button>
@@ -628,7 +632,7 @@ const S={market:"gold",tf:900,feed:"deriv",candles:[],lastTick:0,feedState:"conn
  ind:{ema:false,vwap:false,volume:false,rsi:false,macd:false},
  tool:"cursor",magnet:false,tradeDir:0,drawings:{},tradeLines:{},watch:{},following:true,
  replay:{on:false,idx:0,startIdx:0,endIdx:0,playing:false,speed:1,timer:null,paper:null,balance:100,balance0:100,riskPct:1,costR:0.05,blind:false,mode:"last500",trades:[]},
- derivAcct:null,oanda:null,sourceLabel:"Deriv",chartType:"candles",favorites:["trendline","horizontal","fib","rect"],showFav:false,alerts:[],dayOpen:{},firstTick:{},watchErr:{},view:"watch"};
+ derivAcct:null,oanda:null,tickAt:{},closedErr:{},sourceLabel:"Deriv",chartType:"candles",favorites:["trendline","horizontal","fib","rect"],showFav:false,alerts:[],dayOpen:{},firstTick:{},watchErr:{},view:"watch"};
 try{S.drawings=JSON.parse(localStorage.getItem("tc_drawings")||"{}")}catch(e){}
 try{S.tradeLines=JSON.parse(localStorage.getItem("tc_tradelines")||"{}")}catch(e){}
 try{const _ind=JSON.parse(localStorage.getItem("tc_indicators_v2")||"null");
@@ -972,7 +976,7 @@ function updateLegend(b){const m=MARKETS[S.market],blind=isBlind();
  const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
  if(!b)return;
  const cd=$("countdown"),y=candleSeries.priceToCoordinate(b.close);
- if(y!=null&&CS.lastValue&&SP.countdown&&!S.replay.on){cd.style.display="block";cd.style.top=(y+9)+"px"}
+ if(y!=null&&CS.lastValue&&SP.countdown&&!S.replay.on&&!isMarketClosed(S.market)){cd.style.display="block";cd.style.top=(y+9)+"px"}
  else cd.style.display="none";
  if(typeof drawScaleLines==="function")drawScaleLines();
 }
@@ -1144,18 +1148,66 @@ function drawTradeLines(){priceLines.forEach(l=>candleSeries.removePriceLine(l))
   {price,color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title}))};
  mk(t.entry,"#2962ff","ENTRY");mk(t.sl,"#ef5350","SL");mk(t.tp,"#26a69a","TP")}
 
+
+/* ============ market closed detection ============ */
+/* Closed = explicit closed error, or this symbol stale past its threshold on a
+   healthy socket while other symbols keep ticking (crypto ticks 24/7, so it
+   proves the socket), or live history whose last candle ended long ago.
+   Socket down / startup / reconnect grace / replay never read as Closed;
+   crypto is exempt (stale crypto = feed problem, not a closed market). */
+const closedThreshold=section=>section==="Crypto"?Infinity:section==="Forex"?60:45;
+function marketClosedDecision(o){
+ if(!o||o.replay||o.section==="Crypto"||!o.socketHealthy||o.unavailable)return false;
+ const th=closedThreshold(o.section),now=o.now||0;
+ if(o.explicitClosed)return true;
+ if(!o.otherTicking)return false;
+ if(o.historyLive&&o.lastCandleEnd&&now-o.lastCandleEnd>th)return true;
+ if(o.tickAt&&now-Math.max(o.tickAt,o.socketOpenedAt||0)>th)return true;
+ if(!o.tickAt&&o.socketOpenedAt&&now-o.socketOpenedAt>th)return true;
+ return false}
+const isClosedError=msg=>/market[^.]*\bclosed\b|\bclosed\b[^.]*market|trading[^.]*\bclosed\b|not (currently )?open for trading/i.test(String(msg||""));
+function feedSocketHealthy(now){
+ if(S.feed==="oanda"&&MARKETS[S.market].oanda)
+  return !!S._oandaStreamOk&&now-(S._oandaBeatAt||0)<35;
+ try{return typeof derivWS!=="undefined"&&!!derivWS&&derivWS.readyState===1}catch(e){return false}}
+function isMarketClosed(k){
+ k=k||S.market;const m=MARKETS[k];if(!m)return false;
+ const now=Date.now()/1000;
+ const otherTicking=Object.keys(MARKETS).some(x=>x!==k&&S.tickAt[x]&&now-S.tickAt[x]<20);
+ const cur=k===S.market,last=cur&&S.candles.length?S.candles[S.candles.length-1]:null;
+ return marketClosedDecision({section:m.section,now,replay:S.replay.on,
+  socketHealthy:feedSocketHealthy(now),otherTicking,
+  explicitClosed:!!S.closedErr[k],unavailable:!!(S.watchErr[k]&&!S.watch[k]&&!S.closedErr[k]),
+  tickAt:S.tickAt[k]||0,
+  socketOpenedAt:S._socketOpenedAt||0,
+  historyLive:cur&&!S._cachedPaint&&S._historyKey===k+"|"+S.tf,
+  lastCandleEnd:last?last.time+Math.max(1,S.tf):0})}
+let _closedSetKey="";
+function refreshMarketClosed(){
+ const closed=isMarketClosed(S.market);
+ const key=Object.keys(MARKETS).filter(k=>isMarketClosed(k)).join(",");
+ if(key!==_closedSetKey){_closedSetKey=key;try{renderWatch()}catch(e){}}
+ const el=$("barCounter"),mk=$("closedMarker");
+ if(el)el.style.display=closed?"none":"inline-flex";
+ if(mk)mk.style.display=closed?"inline-flex":"none";
+ if(closed){const cd=$("countdown");if(cd)cd.style.display="none"}
+ try{setBadge()}catch(e){}
+ return closed}
+function noteTick(k){S.tickAt[k]=Date.now()/1000;delete S.closedErr[k]}
 /* ============ feed status ============ */
 function setBadge(){const dot=$("feedDot"),st=$("feedState"),feed=S.feed==="oanda"?"OANDA":"Deriv";
  if(!dot)return;
  if(S.replay.on){dot.className="";st.style.display="inline";st.textContent=isBlind()?"BLIND TEST":"REPLAY";
   dot.title=isBlind()?"Blind backtest — symbol and dates hidden":"Bar replay — future candles hidden";return}
- if(S.feedState==="live"){dot.className="live";st.style.display="none";
+ if(isMarketClosed(S.market)){dot.className="closed";st.style.display="none";
+  dot.title="Market closed · "+feed}
+ else if(S.feedState==="live"){dot.className="live";st.style.display="none";
   dot.title="LIVE · "+feed+(S.lastTick?" · "+Math.max(0,Math.round(Date.now()/1000-S.lastTick))+"s":"")}
  else if(S.feedState==="connecting"){dot.className="";if(S._cachedPaint){st.style.display="inline";st.textContent="Updating…"}else st.style.display="none";dot.title="Connecting to "+feed}
  else{dot.className="";st.style.display="inline";st.textContent="FALLBACK";dot.title="FALLBACK · disconnected"}}
 function showStatus(html){const s=$("status");if(!html){s.style.display="none";return}
  s.innerHTML=html;s.style.display="block"}
-function onTick(price,vol){if(S.replay.on)return;S.lastTick=Date.now()/1000;S.feedState="live";setBadge();showStatus(null);checkAlerts(S.market,price);
+function onTick(price,vol){if(S.replay.on)return;S.lastTick=Date.now()/1000;noteTick(S.market);S.feedState="live";refreshMarketClosed();showStatus(null);checkAlerts(S.market,price);
  if(S.replay.on)return;
  const now=Math.floor(Date.now()/1000),bucket=now-(now%S.tf);let c=S.candles,last=c[c.length-1];
  if(!last||bucket>last.time){last={time:bucket,open:price,high:price,low:price,close:price,volume:vol||0};
@@ -1167,7 +1219,7 @@ function setCandles(list,source){const _oldLen=S.candles.length,_wasCached=!!S._
  let _range=null;try{_range=chart.timeScale().getVisibleLogicalRange()}catch(e){}
  S.candles=mergeBars(_wasCached?S.candles:[],list);
  S._cachedPaint=false;
- S.sourceLabel=source;S.replay.on=false;S.replay.blind=false;document.body.classList.remove("blind-replay");$("replaybar").style.display="none";
+ S.sourceLabel=source;S._historyKey=S.market+"|"+S.tf;S.replay.on=false;S.replay.blind=false;document.body.classList.remove("blind-replay");$("replaybar").style.display="none";
  setSeriesData();
  if(_wasCached&&!S.following&&_range){const _shift=S.candles.length-_oldLen;
   try{chart.timeScale().setVisibleLogicalRange({from:_range.from+_shift,to:_range.to+_shift})}catch(e){}}
@@ -1212,7 +1264,8 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
  else{try{derivWS=new WebSocket(ep.url)}catch(e){derivFail();return}}
  const deadline=setTimeout(()=>failOnce("timeout"),7000);
  const _historyCb=d=>{
-   if(d.error){scheduleSubRetry(S.market,ep,d.error.message||d.error.code||"unavailable");renderWatch();
+   if(d.error){if(isClosedError((d.error.code||"")+" "+(d.error.message||"")))S.closedErr[S.market]=d.error.message||d.error.code;
+    scheduleSubRetry(S.market,ep,d.error.message||d.error.code||"unavailable");renderWatch();refreshMarketClosed();
     if(/invalid|not found|symbol/i.test((d.error.code||"")+" "+(d.error.message||""))){
      S.feedState="fallback";setBadge();clearTimeout(deadline);
      showStatus(`<b>${MARKETS[S.market].label} unavailable</b><div class="note">Deriv rejected this symbol (${d.error.message||d.error.code}). No fake data is shown — pick another symbol.</div>`);
@@ -1222,7 +1275,7 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
     S.feedState="live";S.lastTick=Date.now()/1000;setBadge();showStatus(null);
     setCandles(d.candles.map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:0})),"Deriv");
     subscribeDerivTicks(ep)}};
- const _onOpen=()=>{const sym=MARKETS[S.market][ep.key];
+ const _onOpen=()=>{S._socketOpenedAt=Date.now()/1000;const sym=MARKETS[S.market][ep.key];
   if(_adopted&&_early.sentHistory){reqMap[900001]=_historyCb;return}
   derivSend({ticks_history:sym,adjust_start_time:1,count:500,end:"latest",start:1,
    style:"candles",granularity:S.tf},_historyCb)};
@@ -1232,11 +1285,12 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
   if(d.req_id&&reqMap[d.req_id]){const cb=reqMap[d.req_id];delete reqMap[d.req_id];cb(d);return}
   if(d.error&&d.echo_req&&d.echo_req.ticks){
    for(const k in MARKETS)if(MARKETS[k][ep.key]===d.echo_req.ticks){
-    scheduleSubRetry(k,ep,d.error.message||d.error.code||"unavailable");renderWatch()}return}
+    if(isClosedError((d.error.code||"")+" "+(d.error.message||"")))S.closedErr[k]=d.error.message||d.error.code;
+    scheduleSubRetry(k,ep,d.error.message||d.error.code||"unavailable");renderWatch();refreshMarketClosed()}return}
   if(d.msg_type==="tick"&&d.tick){const sym=d.tick.symbol;
    for(const k in MARKETS)if(MARKETS[k][ep.key]===sym){
     if(S.firstTick[k]==null)S.firstTick[k]=+d.tick.quote;
-    clearSubRetry(k);delete S.watchErr[k];
+    clearSubRetry(k);delete S.watchErr[k];noteTick(k);
     S.watch[k]={price:+d.tick.quote,time:d.tick.epoch,
      bid:d.tick.bid!=null?+d.tick.bid:null,ask:d.tick.ask!=null?+d.tick.ask:null};renderWatch();
     checkAlerts(k,+d.tick.quote);
@@ -1246,12 +1300,13 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
     const b={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close,volume:0};
     const c=S.candles,last=c[c.length-1];
     if(last&&last.time===b.time)Object.assign(last,b);else if(!last||b.time>last.time)c.push(b);
-    S.lastTick=Date.now()/1000;S.feedState="live";setBadge();updateForming(b)}}};
- if(_adopted){if(_early.sentHistory)reqMap[900001]=_historyCb;
+    S.lastTick=Date.now()/1000;noteTick(S.market);S.feedState="live";refreshMarketClosed();updateForming(b)}}};
+ if(_adopted){S._socketOpenedAt=S._socketOpenedAt||Date.now()/1000;
+  if(_early.sentHistory)reqMap[900001]=_historyCb;
   const _buf=_early.msgs.splice(0);for(const _m of _buf)derivWS.onmessage({data:_m});
   if(derivWS.readyState===1&&!_early.sentHistory)_onOpen()}
  derivWS.onerror=()=>failOnce("socket error");
- derivWS.onclose=()=>{clearAllSubRetries();if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
+ derivWS.onclose=()=>{S._socketOpenedAt=0;clearAllSubRetries();if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
    derivRetry=setTimeout(connectDerivFeed,5000)}}}
 function subscribeDerivTicks(ep){clearAllSubRetries();
  /* chart first: candle stream + current symbol tick immediately, rest 30ms stagger */
@@ -1317,19 +1372,23 @@ async function oandaStream(cfg){if(oandaAbort)oandaAbort.abort();
  try{const r=await fetch(`${h.stream}/v3/accounts/${cfg.account}/pricing/stream?instruments=${insts}`,
    {headers:{Authorization:"Bearer "+cfg.token},signal:oandaAbort.signal});
   if(!r.ok||!r.body)throw new Error("stream "+r.status);
+  S._oandaStreamOk=true;S._oandaBeatAt=Date.now()/1000;S._socketOpenedAt=Date.now()/1000;
   const reader=r.body.getReader(),dec=new TextDecoder();let buf="";
   while(true){const{done,value}=await reader.read();if(done)break;
    buf+=dec.decode(value,{stream:true});let i;
    while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
     if(!line)continue;let d;try{d=JSON.parse(line)}catch(e){continue}
+    S._oandaBeatAt=Date.now()/1000;
     if(d.type!=="PRICE")continue;
     const bid=+d.bids[0].price,ask=+d.asks[0].price,mid=(bid+ask)/2;
     for(const k in MARKETS)if(MARKETS[k].oanda===d.instrument){
+     if(d.tradeable===false)S.closedErr[k]="closed";else noteTick(k);
      S.watch[k]={price:mid,bid,ask,time:Math.floor(Date.parse(d.time)/1000)};renderWatch();
      if(k===S.market&&S.feed==="oanda")onTick(mid)}}}
- }catch(e){if(S.feed==="oanda"&&!oandaAbort.signal.aborted){
+ }catch(e){S._oandaStreamOk=false;
+  if(S.feed==="oanda"&&!oandaAbort.signal.aborted){
    S.feedState="fallback";setBadge();setTimeout(()=>{if(S.feed==="oanda")connectOandaFeed()},8000)}}}
-function loadFeed(){S._noOlder=false;S._loadingOlder=false;const _cached=loadCachedCandles(S.market,S.tf);
+function loadFeed(){S._noOlder=false;S._loadingOlder=false;S._historyKey=null;const _cached=loadCachedCandles(S.market,S.tf);
  if(_cached&&_cached.length){S.candles=_cached;S._cachedPaint=true;S.following=true;
   S.feedState="connecting";setBadge();setSeriesData();
   try{chart.timeScale().scrollToRealTime()}catch(e){}}
@@ -1360,7 +1419,7 @@ function renderWatch(){const now=Date.now();
   if(w)_prevPrice[k]=w.price;
   html+=`<div class="wrow${err?" err":""}" ${err?`title="${String(S.watchErr[k]).replace(/"/g,"&quot;")}"`:`onclick="switchMarket('${k}');showView('chart')"`}>
    ${coinHtml(m)}
-   <div class="mid"><div class="sym">${m.label}${m.delayed?' <span class="dbadge">D</span>':""}</div>
+   <div class="mid"><div class="sym">${m.label}${m.delayed?' <span class="dbadge">D</span>':""}${isMarketClosed(k)?'<span class="closedtag">Closed</span>':""}</div>
    <div class="nm">${err?"Unavailable on Deriv":m.full}</div></div>
    <div class="rt"><div class="pr${flash}">${w?fmt(w.price,m.wdec):(err?"—":'<span class="skel"></span>')}</div>
    <div class="ch ${cls}">${ch?`${ch.amt<0?"−":"+"}${fmt(Math.abs(ch.amt),m.dec)}&nbsp;&nbsp;${ch.pct<0?"−":"+"}${Math.abs(ch.pct).toFixed(2)}%`:(err?"—":'<span class="skel sm"></span>')}</div></div></div>`}
@@ -2723,7 +2782,8 @@ const barCounterText=remain=>{remain=Math.max(0,Math.ceil(remain));
  return Math.floor(remain/3600)+":"+String(Math.floor(remain%3600/60)).padStart(2,"0")
   +":"+String(remain%60).padStart(2,"0")};
 function updateBarCounter(){const el=$("barCounter"),num=$("barCounterIn");if(!el||!num)return;
- try{if(S.replay.on){const x=S.replay.idx+1,total=Math.max(1,S.replay.endIdx+1);
+ try{if(!S.replay.on&&refreshMarketClosed())return;
+  if(S.replay.on){const x=S.replay.idx+1,total=Math.max(1,S.replay.endIdx+1);
    num.textContent=String(x);el.style.setProperty("--bcprog",Math.min(1,x/total).toFixed(3));
    el.title="Replay bar "+x+" of "+total}
   else{const tf=Math.max(1,S.tf),nowMs=Date.now(),
@@ -2737,8 +2797,8 @@ setInterval(()=>{
  const tf=Math.max(1,S.tf),nowMs=Date.now(),
   remainMs=(Math.ceil(nowMs/1000/tf)*tf*1000)-nowMs;
  $("countdown").textContent=barCounterText(remainMs<=0?tf:remainMs/1000);
- if(S.feedState==="live"&&Date.now()/1000-S.lastTick>30){S.feedState="fallback"}
- setBadge()},250);
+ if(S.feedState==="live"&&Date.now()/1000-S.lastTick>30&&!isMarketClosed(S.market)){S.feedState="fallback"}
+ refreshMarketClosed()},250);
 buildTfPills();renderWatch();updateLegend(null);sizeOverlay();loadFeed();
 (window.requestIdleCallback||(fn=>setTimeout(fn,300)))(()=>{try{buildDrawbar()}catch(e){}},{timeout:2000});
 /* lazy-load older bars when panning to the left edge (initial payload stays 500) */
@@ -3992,7 +4052,7 @@ if(PRO.compare)setTimeout(()=>setCompare(PRO.compare),1500);
 /* ---- final polish: help, offline, a11y labels ---- */
 function openHelp(){openSheet(sheetHead("Help & gestures")+
  `<div class="helprow"><b>Timeframe</b><span>TF pills are on the top bar. Long-press a pill or tap the clock for the Chart interval sheet — star intervals to pin them on top, or search/add a custom one like 7m or 2h.</span></div>
-  <div class="helprow"><b>Bar counter</b><span>Circle next to the symbol name counts down to candle close; in replay it shows the bar number.</span></div>
+  <div class="helprow"><b>Bar counter</b><span>Circle next to the symbol name counts down to candle close; in replay it shows the bar number. When the market is closed the counter hides and a Closed marker shows instead.</span></div>
   <div class="helprow"><b>Long-press legend</b><span>Add alert / order / indicator, symbol details, copy price, settings.</span></div>
   <div class="helprow"><b>Long-press scale</b><span>Price-scale menu: reset, auto, regular / percent / log, Scales and lines.</span></div>
   <div class="helprow"><b>+ alert button</b><span>Long-press the chart, tap + on the price scale to add an alert, order or horizontal line at that price.</span></div>
