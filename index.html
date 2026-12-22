@@ -32,6 +32,7 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #drawbar button.active{background:var(--blue);color:#fff}
 #chartwrap{flex:1;position:relative;min-width:0}
 #chart{position:absolute;inset:0;touch-action:none}
+#watermark{position:absolute;inset:0;z-index:1;display:none;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;white-space:nowrap;font-weight:700;font-size:clamp(44px,11vw,120px);letter-spacing:2px}
 #overlay{position:absolute;inset:0;pointer-events:none;z-index:3}
 #overlay.drawing{pointer-events:auto;touch-action:none}
 #legend{position:absolute;top:6px;left:8px;z-index:4;font-size:11px;line-height:1.5;pointer-events:none;text-shadow:0 1px 2px #000}
@@ -65,6 +66,16 @@ tr.clickable{cursor:pointer}tr.clickable:hover{background:#2a2e39}
 .sell{background:#d32f2f!important;border-color:#d32f2f!important;color:#fff;font-weight:700}
 .chk{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text)}
 .chk input{width:auto}
+.settabs{display:flex;gap:4px;margin:10px 0 4px;flex-wrap:wrap}
+.settabs button{flex:1;min-height:38px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-bottom:1px solid var(--border);font-size:13px}
+.setrow label{margin:0;font-size:13px;color:var(--text)}
+.setrow input[type=color]{width:54px;height:36px;flex:0 0 54px;padding:2px;background:transparent;cursor:pointer}
+.setrow input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;accent-color:var(--blue)}
+.setrow select{min-height:38px;min-width:74px}
+.setrow input:disabled{opacity:.35}
+.presetrow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.presetrow button{min-height:38px;flex:1}
 @media(max-width:820px){
  #drawbar,#watchlist,#bottombar{display:none}
  #tester{left:0;right:0;bottom:52px;max-height:58%}
@@ -73,7 +84,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover{background:#2a2e39}
  #mobilenav button{flex:1;background:none;border:none;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
  #mobilenav button .ic{font-size:17px}
  #mobilenav button.active{color:var(--blue);background:none}
- #topbar{gap:4px;padding:0 5px}#topbar button{padding:5px 6px}
+ #topbar{gap:4px;padding:0 5px}#topbar button{padding:5px 6px}#chg{display:none}
  .hideM{display:none!important}
 }
 </style>
@@ -94,12 +105,13 @@ tr.clickable{cursor:pointer}tr.clickable:hover{background:#2a2e39}
   <button id="indBtn" title="Indicators">ƒx<span class="hideM"> Indicators</span></button>
   <button id="replayBtn" title="Bar Replay">▶<span class="hideM"> Replay</span></button>
   <button id="testerBtn" class="hideM">Strategy Tester</button>
+  <button id="settingsBtn" title="Chart settings" aria-label="Chart settings">⚙</button>
   <button id="connectBtn" class="primary">Connect</button>
  </div>
  <div id="main">
   <div id="drawbar"></div>
   <div id="chartwrap">
-   <div id="chart"></div><canvas id="overlay"></canvas>
+   <div id="chart"></div><div id="watermark"></div><canvas id="overlay"></canvas>
    <div id="legend"></div><div id="countdown"></div>
    <button id="gotoRT">→ Real-time</button>
    <div id="status"></div>
@@ -231,24 +243,78 @@ function runBacktest(c,strategy,o){
   avgR:trades.length?trades.reduce((a,t)=>a+t.r,0)/trades.length:0,
   totalR:trades.reduce((a,t)=>a+t.r,0)}}
 
+/* ============ chart settings (TradingView-style, persisted) ============ */
+const CS_DEFAULTS={up:"#26a69a",down:"#ef5350",wickSame:true,wickUp:"#26a69a",wickDown:"#ef5350",
+ border:false,borderUp:"#26a69a",borderDown:"#ef5350",priceLine:true,lastValue:true,
+ bg:"#131722",gridV:true,gridH:true,gridColor:"#1e222d",crosshair:"#787b86",
+ watermark:false,legend:true,scaleText:"#787b86",fontSize:11,scaleBorders:true,
+ ema:"#ef5350",vwap:"#26a69a"};
+const CS_PRESETS={
+ dark:{...CS_DEFAULTS},
+ light:{...CS_DEFAULTS,up:"#089981",down:"#f23645",wickUp:"#089981",wickDown:"#f23645",
+  borderUp:"#089981",borderDown:"#f23645",bg:"#ffffff",gridColor:"#e0e3eb",
+  crosshair:"#9598a1",scaleText:"#131722",ema:"#f23645",vwap:"#089981"},
+ midnight:{...CS_DEFAULTS,bg:"#000000",gridV:false,gridH:false,gridColor:"#1a1a1a"}};
+function mergeChartSettings(raw){const out={...CS_DEFAULTS};
+ if(!raw||typeof raw!=="object")return out;
+ for(const k in CS_DEFAULTS){const v=raw[k],d=CS_DEFAULTS[k];
+  if(typeof d==="boolean"&&typeof v==="boolean")out[k]=v;
+  else if(typeof d==="string"&&typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v))out[k]=v.toLowerCase();
+  else if(k==="fontSize"&&isFinite(+v))out[k]=Math.min(14,Math.max(10,Math.round(+v)))}
+ return out}
+function hexToRgba(hex,a){const n=parseInt(hex.slice(1),16);
+ return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+let CS=(()=>{try{return mergeChartSettings(JSON.parse(localStorage.getItem("tc_chart_settings")||"null"))}
+ catch(e){return{...CS_DEFAULTS}}})();
+function saveChartSettings(){try{localStorage.setItem("tc_chart_settings",JSON.stringify(CS))}catch(e){}}
+function updateWatermark(){const w=$("watermark");if(!w)return;
+ w.textContent=MARKETS[S.market].label;
+ w.style.display=CS.watermark?"flex":"none";
+ w.style.color=hexToRgba(CS.scaleText,0.13)}
+function applyChartSettings(volColors){
+ chart.applyOptions({
+  layout:{background:{color:CS.bg},textColor:CS.scaleText,fontSize:CS.fontSize,attributionLogo:false},
+  grid:{vertLines:{visible:CS.gridV,color:CS.gridColor},horzLines:{visible:CS.gridH,color:CS.gridColor}},
+  crosshair:{vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
+  rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:"#2a2e39"},
+  timeScale:{borderVisible:CS.scaleBorders,borderColor:"#2a2e39"}});
+ candleSeries.applyOptions({upColor:CS.up,downColor:CS.down,
+  wickUpColor:CS.wickSame?CS.up:CS.wickUp,wickDownColor:CS.wickSame?CS.down:CS.wickDown,
+  borderVisible:CS.border,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
+  priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+ emaSeries.applyOptions({color:CS.ema});
+ vwapSeries.applyOptions({color:CS.vwap});
+ const lum=parseInt(CS.bg.slice(1),16),light=(0.299*(lum>>16&255)+0.587*(lum>>8&255)+0.114*(lum&255))>150;
+ $("legend").style.display=CS.legend?"block":"none";
+ $("legend").style.color=light?"#131722":"";
+ $("legend").style.textShadow=light?"none":"0 1px 2px #000";
+ updateWatermark();
+ if(volColors&&volSeries&&visibleCandles().length)
+  volSeries.setData(visibleCandles().map(b=>({time:b.time,value:b.volume||0,
+   color:hexToRgba(b.close>=b.open?CS.up:CS.down,0.5)})));
+ saveChartSettings()}
+
 /* ============ chart ============ */
 const chart=LightweightCharts.createChart($("chart"),{
- layout:{background:{color:"#131722"},textColor:"#787b86",fontSize:11,attributionLogo:false},
- grid:{vertLines:{color:"#1e222d"},horzLines:{color:"#1e222d"}},
- crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
- rightPriceScale:{borderColor:"#2a2e39"},
- timeScale:{borderColor:"#2a2e39",timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:7,
+ layout:{background:{color:CS.bg},textColor:CS.scaleText,fontSize:CS.fontSize,attributionLogo:false},
+ grid:{vertLines:{visible:CS.gridV,color:CS.gridColor},horzLines:{visible:CS.gridH,color:CS.gridColor}},
+ crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
+  vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
+ rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:"#2a2e39"},
+ timeScale:{borderVisible:CS.scaleBorders,borderColor:"#2a2e39",timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:7,
   tickMarkFormatter:t=>{const d=new Date(t*1000);
    const hm=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
    return hm==="00:00"?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",day:"2-digit",month:"short"}).format(d):hm}},
  localization:{timeFormatter:t=>qatarDateTime(t)+" Qatar"},
  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
-const candleSeries=chart.addCandlestickSeries({upColor:"#26a69a",downColor:"#ef5350",
- borderVisible:false,wickUpColor:"#26a69a",wickDownColor:"#ef5350",
- priceLineVisible:true,lastValueVisible:true});
-const emaSeries=chart.addLineSeries({color:"#ef5350",lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-const vwapSeries=chart.addLineSeries({color:"#26a69a",lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+const candleSeries=chart.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
+ borderVisible:CS.border,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
+ wickUpColor:CS.wickSame?CS.up:CS.wickUp,wickDownColor:CS.wickSame?CS.down:CS.wickDown,
+ priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+const emaSeries=chart.addLineSeries({color:CS.ema,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+const vwapSeries=chart.addLineSeries({color:CS.vwap,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+applyChartSettings(false); // legend/watermark visibility from saved settings, before first data
 let volSeries=null,rsiSeries=null,macdSeries=null,macdSig=null,macdHist=null,priceLines=[];
 function visibleCandles(){return S.replay.on?S.candles.slice(0,S.replay.idx+1):S.candles}
 function setSeriesData(){
@@ -266,7 +332,7 @@ function setSeriesData(){
   chart.priceScale("vol").applyOptions({scaleMargins:{top:0.85,bottom:0}})}
  if(!S.ind.volume&&volSeries){chart.removeSeries(volSeries);volSeries=null}
  if(volSeries)volSeries.setData(c.map(b=>({time:b.time,value:b.volume||0,
-  color:b.close>=b.open?"rgba(38,166,154,.5)":"rgba(239,83,80,.5)"})));
+  color:hexToRgba(b.close>=b.open?CS.up:CS.down,0.5)})));
  // RSI pane (created only when on — no empty pane)
  if(S.ind.rsi&&!rsiSeries)rsiSeries=chart.addLineSeries({color:"#b39ddb",lineWidth:1,priceLineVisible:false},1);
  if(!S.ind.rsi&&rsiSeries){chart.removeSeries(rsiSeries);rsiSeries=null}
@@ -289,7 +355,7 @@ function updateForming(b){ // tick path: series.update ONLY, never setData/range
  if(S.ind.ema)emaSeries.update({time:b.time,value:emaArr(closes.slice(-60),9).pop()});
  if(S.ind.vwap)vwapSeries.update({time:b.time,value:vwapArr(c.slice(-1500)).pop()});
  if(volSeries)volSeries.update({time:b.time,value:b.volume||0,
-  color:b.close>=b.open?"rgba(38,166,154,.5)":"rgba(239,83,80,.5)"});
+  color:hexToRgba(b.close>=b.open?CS.up:CS.down,0.5)});
  if(S.following)chart.timeScale().scrollToRealTime();
  updateLegend(b);drawOverlay();
 }
@@ -300,12 +366,12 @@ function updateLegend(b){if(!b)return;const m=MARKETS[S.market];
  const chg=c.length>1?(b.close/c[0].close-1)*100:0;
  $("legend").innerHTML=`<div class="t">${m.label} · ${TFS[S.tf]} · ${S.sourceLabel}</div>`+
   `<div>O ${fmt(b.open,m.dec)} H ${fmt(b.high,m.dec)} L ${fmt(b.low,m.dec)} C ${fmt(b.close,m.dec)} `+
-  `<span style="color:${chg>=0?"#26a69a":"#ef5350"}">${chg>=0?"+":""}${chg.toFixed(2)}%</span></div>`+
-  (ema!=null?`<div style="color:#ef5350">EMA 9 ${fmt(ema,m.dec)}</div>`:"")+
-  (vw!=null?`<div style="color:#26a69a">VWAP ${fmt(vw,m.dec)}</div>`:"");
+  `<span style="color:${chg>=0?CS.up:CS.down}">${chg>=0?"+":""}${chg.toFixed(2)}%</span></div>`+
+  (ema!=null?`<div style="color:${CS.ema}">EMA 9 ${fmt(ema,m.dec)}</div>`:"")+
+  (vw!=null?`<div style="color:${CS.vwap}">VWAP ${fmt(vw,m.dec)}</div>`:"");
  $("price").textContent=fmt(b.close,m.dec);
  $("chg").textContent=(chg>=0?"+":"")+chg.toFixed(2)+"%";
- $("chg").style.color=chg>=0?"#26a69a":"#ef5350";
+ $("chg").style.color=chg>=0?CS.up:CS.down;
 }
 chart.subscribeCrosshairMove(p=>{if(p.time){const b=visibleCandles().find(x=>x.time===p.time);if(b)updateLegend(b)}
  else{const c=visibleCandles();if(c.length)updateLegend(c[c.length-1])}});
@@ -499,6 +565,54 @@ function openIndicators(){openSheet(sheetHead("Indicators")+
  .map(([k,t])=>`<label class="chk"><input type="checkbox" data-ind="${k}" ${S.ind[k]?"checked":""}> ${t}</label>`).join("")+
  `<div class="note">Defaults: EMA 9 red + VWAP green, no bands — exactly as set.</div>`);
  document.querySelectorAll("[data-ind]").forEach(cb=>cb.onchange=()=>{S.ind[cb.dataset.ind]=cb.checked;setSeriesData()})}
+let csTab="symbol";
+const csColor=(k,label,dis)=>`<div class="setrow"><label for="cs_${k}">${label}</label>`+
+ `<input type="color" id="cs_${k}" data-cs="${k}" value="${CS[k]}" ${dis?"disabled":""}></div>`;
+const csToggle=(k,label)=>`<div class="setrow"><label for="cs_${k}">${label}</label>`+
+ `<input type="checkbox" id="cs_${k}" data-cst="${k}" ${CS[k]?"checked":""}></div>`;
+function openChartSettings(){
+ const tabs=[["symbol","Symbol"],["canvas","Canvas"],["scales","Scales"],["indicators","Indicators"]];
+ let body="";
+ if(csTab==="symbol")body=
+  csColor("up","Body up color")+csColor("down","Body down color")+
+  csToggle("wickSame","Wick same as body")+
+  csColor("wickUp","Wick up color",CS.wickSame)+csColor("wickDown","Wick down color",CS.wickSame)+
+  csToggle("border","Borders")+
+  csColor("borderUp","Border up color",!CS.border)+csColor("borderDown","Border down color",!CS.border)+
+  csToggle("priceLine","Price line")+csToggle("lastValue","Last value label");
+ else if(csTab==="canvas")body=
+  csColor("bg","Background")+
+  csToggle("gridV","Grid — vertical lines")+csToggle("gridH","Grid — horizontal lines")+
+  csColor("gridColor","Grid color",!CS.gridV&&!CS.gridH)+
+  csColor("crosshair","Crosshair color")+
+  csToggle("watermark","Watermark (symbol name)")+csToggle("legend","Legend");
+ else if(csTab==="scales")body=
+  csColor("scaleText","Scale text color")+
+  `<div class="setrow"><label for="cs_fontSize">Font size</label><select id="cs_fontSize" data-csnum="fontSize">`+
+  [10,11,12,13,14].map(n=>`<option value="${n}" ${CS.fontSize===n?"selected":""}>${n}</option>`).join("")+
+  `</select></div>`+csToggle("scaleBorders","Scale border lines");
+ else body=csColor("ema","EMA 9 color")+csColor("vwap","VWAP color")+
+  `<div class="note">Defaults: EMA 9 thin red, VWAP thin green, no bands.</div>`;
+ openSheet(sheetHead("Chart settings")+
+  `<div class="presetrow">
+   <button onclick="applyPreset('dark')">TradingView Dark</button>
+   <button onclick="applyPreset('light')">TradingView Light</button>
+   <button onclick="applyPreset('midnight')">Midnight</button></div>
+  <div class="settabs">${tabs.map(([k,t])=>
+   `<button class="${csTab===k?"active":""}" onclick="csTab='${k}';openChartSettings()">${t}</button>`).join("")}</div>
+  ${body}
+  <div class="presetrow" style="margin-top:14px"><button onclick="applyPreset('dark',true)">Reset defaults</button></div>
+  <div class="note">Changes apply instantly and save on this device. Feed, drawings and positions are untouched.</div>`);
+ $("sidepanel").dataset.kind="settings";
+ document.querySelectorAll("[data-cs]").forEach(el=>el.oninput=()=>{
+  CS[el.dataset.cs]=el.value;applyChartSettings(el.dataset.cs==="up"||el.dataset.cs==="down")});
+ document.querySelectorAll("[data-cst]").forEach(el=>el.onchange=()=>{
+  CS[el.dataset.cst]=el.checked;applyChartSettings(false);openChartSettings()});
+ document.querySelectorAll("[data-csnum]").forEach(el=>el.onchange=()=>{
+  CS[el.dataset.csnum]=+el.value;applyChartSettings(false)})}
+function applyPreset(name,reset){const keep=reset?{}:{watermark:CS.watermark,legend:CS.legend};
+ CS=mergeChartSettings({...CS_PRESETS[name],...keep});
+ applyChartSettings(true);openChartSettings()}
 function renderDrawSheet(){if($("sidepanel").dataset.kind!=="draw")return;
  openSheet(sheetHead("Draw")+"<div class='row'>"+
   TOOLS.map(([id,ic,t])=>`<button class="${S.tool===id?"active":""}" onclick="setTool('${id}')">${ic} ${t}</button>`).join("")+
@@ -528,7 +642,8 @@ function openMore(){openSheet(sheetHead("More")+`
  <div class="row"><button onclick="openConnectOanda()">Connect OANDA</button>
  <button onclick="openConnectDeriv()">Connect Deriv broker</button></div>
  <h3 style="padding-left:0">Chart</h3>
- <div class="row"><button onclick="openIndicators()">Indicators</button>
+ <div class="row"><button onclick="openChartSettings()">⚙ Chart settings</button>
+ <button onclick="openIndicators()">Indicators</button>
  <button onclick="startReplay()">Bar Replay</button>
  <button onclick="toggleTester()">Strategy Tester</button></div>
  <div class="note">Qatar time · EMA 9 red · VWAP green no bands · Manual trading only, bots stay paper.</div>`);
@@ -741,10 +856,11 @@ function exitReplay(){clearInterval(S.replay.timer);S.replay.on=false;
  $("replaybar").style.display="none";setSeriesData();chart.timeScale().scrollToRealTime()}
 
 /* ============ wiring / init ============ */
-function switchMarket(k){S.market=k;$("symSel").value=k;renderWatch();loadFeed()}
+function switchMarket(k){S.market=k;$("symSel").value=k;renderWatch();updateWatermark();loadFeed()}
 $("symSel").onchange=e=>switchMarket(e.target.value);
 $("tfSel").onchange=e=>{S.tf=+e.target.value;loadFeed()};
 $("indBtn").onclick=openIndicators;
+$("settingsBtn").onclick=openChartSettings;
 $("replayBtn").onclick=startReplay;
 $("testerBtn").onclick=toggleTester;
 $("connectBtn").onclick=openConnectDeriv;
