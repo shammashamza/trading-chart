@@ -10,6 +10,18 @@
 <title>Trading Chart — Watchlist</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://api.derivws.com">
+<link rel="dns-prefetch" href="https://ws.derivws.com">
+<link rel="preload" as="script" href="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js">
+<script>/* early feed socket: handshake + gold 15m history overlap CDN download/parse */
+window.__tcEarly={ws:null,msgs:[],sentHistory:false,consumed:false,failed:false};
+try{var _ews=new WebSocket("wss://api.derivws.com/trading/v1/options/ws/public");
+window.__tcEarly.ws=_ews;
+_ews.onmessage=function(e){window.__tcEarly.msgs.push(e.data)};
+_ews.onopen=function(){try{_ews.send(JSON.stringify({ticks_history:"frxXAUUSD",adjust_start_time:1,count:500,end:"latest",start:1,style:"candles",granularity:900,req_id:900001}));window.__tcEarly.sentHistory=true}catch(e){}};
+_ews.onerror=function(){window.__tcEarly.failed=true};}catch(e){window.__tcEarly.failed=true}
+</script>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -379,7 +391,7 @@ button,select,input{min-height:40px}
   </div>
   <div class="wl-chips"><div class="flagchip"><span></span></div><button class="wlpill">Watchlist</button></div>
   <div id="wlSearchRow"><input type="text" id="wlSearch" placeholder="Search symbols"></div>
-  <div id="watchRows"></div>
+  <div id="watchRows"><div class="wl-section">Indices</div><div class="wrow"><span class="coin" style="background:var(--card)"></span><span class="mid"><span class="skel"></span><div><span class="skel sm"></span></div></span><span class="rt"><span class="skel"></span></span></div><div class="wrow"><span class="coin" style="background:var(--card)"></span><span class="mid"><span class="skel"></span><div><span class="skel sm"></span></div></span><span class="rt"><span class="skel"></span></span></div><div class="wrow"><span class="coin" style="background:var(--card)"></span><span class="mid"><span class="skel"></span><div><span class="skel sm"></span></div></span><span class="rt"><span class="skel"></span></span></div><div class="wrow"><span class="coin" style="background:var(--card)"></span><span class="mid"><span class="skel"></span><div><span class="skel sm"></span></div></span><span class="rt"><span class="skel"></span></span></div><div class="wrow"><span class="coin" style="background:var(--card)"></span><span class="mid"><span class="skel"></span><div><span class="skel sm"></span></div></span><span class="rt"><span class="skel"></span></span></div></div>
  </section>
  <section id="chartArea">
   <div id="chartwrap">
@@ -478,6 +490,37 @@ try{S.showFav=localStorage.getItem("tc_showfav")==="1"}catch(e){}
 try{const _a=JSON.parse(localStorage.getItem("tc_alerts")||"[]");if(Array.isArray(_a))S.alerts=_a}catch(e){}
 function saveFavorites(){try{localStorage.setItem("tc_favorites",JSON.stringify(S.favorites));localStorage.setItem("tc_showfav",S.showFav?"1":"0")}catch(e){}}
 function saveAlerts(){try{localStorage.setItem("tc_alerts",JSON.stringify(S.alerts))}catch(e){}}
+/* ============ startup cache: instant paint, then live merge ============ */
+const CACHE_MAX_COMBOS=8,CACHE_BARS=300;
+const candleCacheKey=(m,tf)=>m+"|"+tf;
+function pruneCandleCache(obj,max=CACHE_MAX_COMBOS){const keys=Object.keys(obj||{})
+ .sort((a,b)=>((obj[b]&&obj[b].t)||0)-((obj[a]&&obj[a].t)||0));
+ const out={};for(const k of keys.slice(0,max))out[k]=obj[k];return out}
+function mergeBars(existing,incoming){const byTime=new Map();
+ for(const b of(existing||[]))if(b&&isFinite(b.close))byTime.set(b.time,b);
+ for(const b of(incoming||[]))if(b&&isFinite(b.close))byTime.set(b.time,b);
+ return[...byTime.values()].sort((a,b)=>a.time-b.time)}
+function readCandleCache(){try{return JSON.parse(localStorage.getItem("tc_candle_cache_v1")||"{}")}catch(e){return{}}}
+function loadCachedCandles(m,tf){const e=readCandleCache()[candleCacheKey(m,tf)];
+ if(!e||!Array.isArray(e.bars)||!e.bars.length)return null;
+ return e.bars.map(a=>({time:a[0],open:a[1],high:a[2],low:a[3],close:a[4],volume:a[5]||0}))}
+function saveCandleCache(){try{if(!S.candles.length||S.replay.on)return;
+ const all=readCandleCache();
+ all[candleCacheKey(S.market,S.tf)]={t:Date.now(),
+  bars:S.candles.slice(-CACHE_BARS).map(b=>[b.time,b.open,b.high,b.low,b.close,b.volume||0])};
+ localStorage.setItem("tc_candle_cache_v1",JSON.stringify(pruneCandleCache(all)))}catch(e){}}
+let _watchCacheSave=0;
+function saveWatchCache(force){const now=Date.now();
+ if(!force&&now-_watchCacheSave<5000)return;_watchCacheSave=now;
+ try{localStorage.setItem("tc_watch_cache_v1",JSON.stringify(
+  {t:now,watch:S.watch,dayOpen:S.dayOpen,firstTick:S.firstTick}))}catch(e){}}
+try{const _wc=JSON.parse(localStorage.getItem("tc_watch_cache_v1")||"null");
+ if(_wc&&_wc.watch){S.watch=_wc.watch;S.firstTick=_wc.firstTick||{};
+  const _mid=qatarMidnightEpoch();
+  for(const k in(_wc.dayOpen||{}))if(_wc.dayOpen[k]&&_wc.dayOpen[k].day===_mid)S.dayOpen[k]=_wc.dayOpen[k];
+  for(const a of S.alerts)if(a.prev==null&&S.watch[a.market])a.prev=S.watch[a.market].price}}catch(e){}
+addEventListener("pagehide",()=>{saveCandleCache();saveWatchCache(true)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){saveCandleCache();saveWatchCache(true)}});
 const SP_DEFAULTS={mode:0,position:"right",auto:true,labels:true,lines:true,countdown:true,prevClose:false,highLow:false,bidAsk:false};
 let SP={...SP_DEFAULTS};
 try{const _sp=JSON.parse(localStorage.getItem("tc_scale_prefs")||"null");
@@ -951,7 +994,7 @@ function setBadge(){const dot=$("feedDot"),st=$("feedState"),feed=S.feed==="oand
   dot.title=isBlind()?"Blind backtest — symbol and dates hidden":"Bar replay — future candles hidden";return}
  if(S.feedState==="live"){dot.className="live";st.style.display="none";
   dot.title="LIVE · "+feed+(S.lastTick?" · "+Math.max(0,Math.round(Date.now()/1000-S.lastTick))+"s":"")}
- else if(S.feedState==="connecting"){dot.className="";st.style.display="none";dot.title="Connecting to "+feed}
+ else if(S.feedState==="connecting"){dot.className="";if(S._cachedPaint){st.style.display="inline";st.textContent="Updating…"}else st.style.display="none";dot.title="Connecting to "+feed}
  else{dot.className="";st.style.display="inline";st.textContent="FALLBACK";dot.title="FALLBACK · disconnected"}}
 function showStatus(html){const s=$("status");if(!html){s.style.display="none";return}
  s.innerHTML=html;s.style.display="block"}
@@ -963,10 +1006,16 @@ function onTick(price,vol){if(S.replay.on)return;S.lastTick=Date.now()/1000;S.fe
  else{last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;
   if(vol)last.volume=(last.volume||0)+vol}
  updateForming(last)}
-function setCandles(list,source){S.candles=list.filter(b=>b&&isFinite(b.close))
- .sort((a,b)=>a.time-b.time).filter((b,i,a)=>i===0||b.time!==a[i-1].time);
+function setCandles(list,source){const _oldLen=S.candles.length,_wasCached=!!S._cachedPaint;
+ let _range=null;try{_range=chart.timeScale().getVisibleLogicalRange()}catch(e){}
+ S.candles=mergeBars(_wasCached?S.candles:[],list);
+ S._cachedPaint=false;
  S.sourceLabel=source;S.replay.on=false;S.replay.blind=false;document.body.classList.remove("blind-replay");$("replaybar").style.display="none";
- setSeriesData();chart.timeScale().scrollToRealTime();S.following=true;
+ setSeriesData();
+ if(_wasCached&&!S.following&&_range){const _shift=S.candles.length-_oldLen;
+  try{chart.timeScale().setVisibleLogicalRange({from:_range.from+_shift,to:_range.to+_shift})}catch(e){}}
+ else{chart.timeScale().scrollToRealTime();S.following=true}
+ saveCandleCache();
  if(S.candles.length)updateLegend(S.candles[S.candles.length-1])}
 
 /* ============ Deriv public feed ============ */
@@ -998,11 +1047,14 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
  const ep=DERIV_EPS[derivEndpoint%2];let promoted=false,failed=false;
  const failOnce=err=>{if(failed||promoted)return;failed=true;clearTimeout(deadline);
   try{derivWS.close()}catch(e){}derivFail(err)};
- try{derivWS=new WebSocket(ep.url)}catch(e){derivFail();return}
+ const _early=window.__tcEarly;let _adopted=false;
+ if(_early&&_early.ws&&!_early.consumed&&!_early.failed&&(derivEndpoint%2)===0
+    &&(_early.ws.readyState===0||_early.ws.readyState===1)
+    &&S.market==="gold"&&S.tf===900){
+  derivWS=_early.ws;_adopted=true;_early.consumed=true}
+ else{try{derivWS=new WebSocket(ep.url)}catch(e){derivFail();return}}
  const deadline=setTimeout(()=>failOnce("timeout"),7000);
- derivWS.onopen=()=>{const sym=MARKETS[S.market][ep.key];
-  derivSend({ticks_history:sym,adjust_start_time:1,count:1000,end:"latest",start:1,
-   style:"candles",granularity:S.tf},d=>{
+ const _historyCb=d=>{
    if(d.error){scheduleSubRetry(S.market,ep,d.error.message||d.error.code||"unavailable");renderWatch();
     if(/invalid|not found|symbol/i.test((d.error.code||"")+" "+(d.error.message||""))){
      S.feedState="fallback";setBadge();clearTimeout(deadline);
@@ -1012,7 +1064,13 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
    if(d.candles&&d.candles.length){promoted=true;clearTimeout(deadline);
     S.feedState="live";S.lastTick=Date.now()/1000;setBadge();showStatus(null);
     setCandles(d.candles.map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:0})),"Deriv");
-    subscribeDerivTicks(ep)}})};
+    subscribeDerivTicks(ep)}};
+ const _onOpen=()=>{const sym=MARKETS[S.market][ep.key];
+  if(_adopted&&_early.sentHistory){reqMap[900001]=_historyCb;return}
+  derivSend({ticks_history:sym,adjust_start_time:1,count:500,end:"latest",start:1,
+   style:"candles",granularity:S.tf},_historyCb)};
+ if(_adopted&&derivWS.readyState===1){/* handlers attached below, then replay buffer */}
+ else derivWS.onopen=_onOpen;
  derivWS.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(err){return}
   if(d.req_id&&reqMap[d.req_id]){const cb=reqMap[d.req_id];delete reqMap[d.req_id];cb(d);return}
   if(d.error&&d.echo_req&&d.echo_req.ticks){
@@ -1032,19 +1090,25 @@ function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
     const c=S.candles,last=c[c.length-1];
     if(last&&last.time===b.time)Object.assign(last,b);else if(!last||b.time>last.time)c.push(b);
     S.lastTick=Date.now()/1000;S.feedState="live";setBadge();updateForming(b)}}};
+ if(_adopted){if(_early.sentHistory)reqMap[900001]=_historyCb;
+  const _buf=_early.msgs.splice(0);for(const _m of _buf)derivWS.onmessage({data:_m});
+  if(derivWS.readyState===1&&!_early.sentHistory)_onOpen()}
  derivWS.onerror=()=>failOnce("socket error");
  derivWS.onclose=()=>{clearAllSubRetries();if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
    derivRetry=setTimeout(connectDerivFeed,5000)}}}
 function subscribeDerivTicks(ep){clearAllSubRetries();
- Object.keys(MARKETS).forEach((k,i)=>{ /* stagger: burst of 12+ subscribes can drop OTC symbols */
-  setTimeout(()=>{if(derivWS&&derivWS.readyState===1)
-   derivSend({ticks:MARKETS[k][ep.key],subscribe:1})},i*120)});
- setTimeout(()=>{if(derivWS&&derivWS.readyState===1)
+ /* chart first: candle stream + current symbol tick immediately, rest 30ms stagger */
+ if(derivWS&&derivWS.readyState===1)
   derivSend({ticks_history:MARKETS[S.market][ep.key],end:"latest",count:1,style:"candles",
-   granularity:S.tf,subscribe:1})},Object.keys(MARKETS).length*120);
- fetchDayOpens(ep)}
+   granularity:S.tf,subscribe:1});
+ const _order=[S.market,...Object.keys(MARKETS).filter(k=>k!==S.market)];
+ _order.forEach((k,i)=>{
+  setTimeout(()=>{if(derivWS&&derivWS.readyState===1)
+   derivSend({ticks:MARKETS[k][ep.key],subscribe:1})},i*30)});
+ const _idle=window.requestIdleCallback||(fn=>setTimeout(fn,1200));
+ _idle(()=>fetchDayOpens(ep),{timeout:3000})}
 function fetchDayOpens(ep){const midnight=qatarMidnightEpoch();let _di=0;
- for(const k in MARKETS){const kk=k,_delay=(_di++)*180;
+ for(const k in MARKETS){const kk=k,_delay=(_di++)*60;
   if(S.dayOpen[k]&&S.dayOpen[k].day===midnight)continue;
   setTimeout(()=>derivSend({ticks_history:MARKETS[kk][ep.key],adjust_start_time:1,count:30,end:"latest",start:1,
    style:"candles",granularity:3600},d=>{
@@ -1075,7 +1139,7 @@ async function connectOandaFeed(){const cfg=oandaCfg();
  if(!inst0){showStatus(`<b>OANDA has no ${MARKETS[S.market].label}</b><div class="note">This symbol is not an OANDA instrument — showing the Deriv feed for it instead. OANDA stays selected for symbols it supports.</div>`);
   connectDerivFeed(true);return}
  try{const inst=inst0;
-  const d=await oandaFetch(`/v3/instruments/${inst}/candles?granularity=${OANDA_GRAN[S.tf]}&count=5000&price=M`,cfg);
+  const d=await oandaFetch(`/v3/instruments/${inst}/candles?granularity=${OANDA_GRAN[S.tf]}&count=${S.tf===180?1500:1000}&price=M`,cfg);
   let list=d.candles.map(x=>({time:Math.floor(Date.parse(x.time)/1000),
    open:+x.mid.o,high:+x.mid.h,low:+x.mid.l,close:+x.mid.c,volume:x.volume||0}));
   if(S.tf===180){const agg={}; // OANDA has no M3 — aggregate M1 into 3m buckets
@@ -1108,7 +1172,11 @@ async function oandaStream(cfg){if(oandaAbort)oandaAbort.abort();
      if(k===S.market&&S.feed==="oanda")onTick(mid)}}}
  }catch(e){if(S.feed==="oanda"&&!oandaAbort.signal.aborted){
    S.feedState="fallback";setBadge();setTimeout(()=>{if(S.feed==="oanda")connectOandaFeed()},8000)}}}
-function loadFeed(){S.candles=[];setSeriesDataSafe();
+function loadFeed(){S._noOlder=false;S._loadingOlder=false;const _cached=loadCachedCandles(S.market,S.tf);
+ if(_cached&&_cached.length){S.candles=_cached;S._cachedPaint=true;S.following=true;
+  S.feedState="connecting";setBadge();setSeriesData();
+  try{chart.timeScale().scrollToRealTime()}catch(e){}}
+ else{S.candles=[];S._cachedPaint=false;setSeriesDataSafe()}
  if(S.feed==="oanda"){if(derivWS)try{derivWS.close()}catch(e){}connectOandaFeed()}
  else{if(oandaAbort)oandaAbort.abort();connectDerivFeed()}}
 function setSeriesDataSafe(){try{candleSeries.setData([]);emaSeries.setData([]);vwapSeries.setData([])}catch(e){}}
@@ -1122,7 +1190,7 @@ function watchChange(k){const w=S.watch[k];if(!w)return null;
 let _watchTimer=null,_watchLast=0;const _prevPrice={};
 function renderWatch(){const now=Date.now();
  if(now-_watchLast<250){if(!_watchTimer)_watchTimer=setTimeout(()=>{_watchTimer=null;renderWatch()},260);return}
- _watchLast=now;const el=$("watchRows");if(!el)return;
+ _watchLast=now;saveWatchCache();const el=$("watchRows");if(!el)return;
  const q=($("wlSearch")&&$("wlSearch").value||"").trim().toLowerCase();
  let html="",lastSection=null;
  for(const k in MARKETS){const m=MARKETS[k];
@@ -2505,7 +2573,27 @@ setInterval(()=>{updateBarCounter();
   String(remain%60).padStart(2,"0");
  if(S.feedState==="live"&&Date.now()/1000-S.lastTick>30){S.feedState="fallback"}
  setBadge()},1000);
-buildTfPills();buildDrawbar();renderWatch();updateLegend(null);sizeOverlay();loadFeed();
+buildTfPills();renderWatch();updateLegend(null);sizeOverlay();loadFeed();
+(window.requestIdleCallback||(fn=>setTimeout(fn,300)))(()=>{try{buildDrawbar()}catch(e){}},{timeout:2000});
+/* lazy-load older bars when panning to the left edge (initial payload stays 500) */
+try{chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{
+ if(!r||r.from>10||S._loadingOlder||S._noOlder||S.replay.on||S.feed!=="deriv"
+    ||!derivWS||derivWS.readyState!==1||S.candles.length<50)return;
+ S._loadingOlder=true;const _first=S.candles[0],_mkt=S.market,_tf=S.tf;
+ const _ep=DERIV_EPS[derivEndpoint%2];
+ derivSend({ticks_history:MARKETS[_mkt][_ep.key],end:_first.time-1,count:500,
+  style:"candles",granularity:_tf},d=>{S._loadingOlder=false;
+  if(_mkt!==S.market||_tf!==S.tf||!d.candles||!d.candles.length){if(d.candles&&!d.candles.length)S._noOlder=true;return}
+  const _older=d.candles.map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:0}))
+   .filter(b=>b.time<_first.time);
+  if(_older.length<10){S._noOlder=true;if(!_older.length)return}
+  const _range=chart.timeScale().getVisibleLogicalRange();
+  S.candles=mergeBars(_older,S.candles);setSeriesData();
+  if(_range)try{chart.timeScale().setVisibleLogicalRange(
+   {from:_range.from+_older.length,to:_range.to+_older.length})}catch(e){}})});}catch(e){}
+/* service worker: repeat visits paint from cache; index stays network-first */
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))
+ addEventListener("load",()=>setTimeout(()=>navigator.serviceWorker.register("sw.js").catch(()=>{}),0));
 if(sessionStorage.getItem("tc_deriv_token")){/* reconnect silently */
  const t=sessionStorage.getItem("tc_deriv_token");
  setTimeout(()=>{if(!S.derivAcct){openConnectDeriv();
