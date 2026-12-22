@@ -6,10 +6,16 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" id="themeColor" content="#ffffff">
+<meta name="description" content="Live chart for Gold, NASDAQ, S&amp;P 500, forex and crypto with drawings, alerts, bar replay backtest and Deriv connect.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trading Chart">
 <title>Trading Chart — Watchlist</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://api.derivws.com">
 <link rel="dns-prefetch" href="https://ws.derivws.com">
@@ -25,7 +31,7 @@ _ews.onerror=function(){window.__tcEarly.failed=true};}catch(e){window.__tcEarly
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--bg:#ffffff;--panel:#ffffff;--card:#f2f3f5;--border:#e0e3eb;--hair:#e6e8ee;--text:#131722;--muted:#787b86;--blue:#2962ff;--green:#089981;--red:#f23645;--shadow:0 4px 24px rgba(0,0,0,.12)}
+:root{--bg:#ffffff;--panel:#ffffff;--card:#f2f3f5;--border:#e0e3eb;--hair:#e6e8ee;--text:#131722;--muted:#5d606b;--blue:#2962ff;--green:#089981;--red:#f23645;--shadow:0 4px 24px rgba(0,0,0,.12)}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px -apple-system,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 button,select,input{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
 button{cursor:pointer}
@@ -380,6 +386,26 @@ button,select,input{min-height:40px}
 #alertPop .ap-dismiss{flex:1;border:none;border-radius:12px;background:#2962ff;color:#fff;font-size:16px;font-weight:700;padding:13px;cursor:pointer}
 #alertPop .ap-snooze{flex:1;border:1px solid #434651;border-radius:12px;background:transparent;color:#fff;font-size:16px;font-weight:600;padding:13px;cursor:pointer}
 #alertPop .ap-q{font-size:12.5px;color:#9598a1;margin-top:9px;text-align:center}
+
+/* ---- final polish: a11y, states, consistency ---- */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:8px}
+button{min-height:40px}
+button.mini,.tabs button,.seg button{min-height:40px}
+.sheetclose{width:40px;height:40px;flex:0 0 40px}
+.star{min-width:40px;min-height:40px}
+.empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+#offlineBar{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:60;display:none;background:#1c1e24;color:#fff;border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;text-align:center;box-shadow:var(--shadow)}
+#offlineBar.on{display:block}
+.versionfoot{text-align:center;color:var(--muted);font-size:12px;padding:18px 0 4px;font-variant-numeric:tabular-nums}
+.helprow{display:flex;gap:12px;padding:11px 2px;border-bottom:1px solid var(--hair);font-size:14px;line-height:1.5}
+.helprow b{flex:0 0 128px;font-weight:600}
+.livedot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f23645;vertical-align:1px;margin-right:2px}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+ .skel{animation:none}
+}
 </style>
 </head>
 <body>
@@ -445,6 +471,7 @@ button,select,input{min-height:40px}
  <button data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Settings</button>
 </nav>
 <div id="sheetBackdrop" onclick="closeAllSheets()"></div>
+<div id="offlineBar" role="alert">You are offline — showing last cached data. Live feed resumes automatically.</div>
 <div id="tester" class="sheet hidden"></div>
 <div id="sidepanel" class="sheet hidden"></div>
 <div id="toast"></div>
@@ -706,7 +733,8 @@ function applyChartSettings(volColors){
  root.setProperty("--panel",light?"#ffffff":"#1e222d");
  root.setProperty("--border",light?"#e0e3eb":"#2a2e39");
  root.setProperty("--text",light?"#131722":"#d1d4dc");
- root.setProperty("--muted",light?"#787b86":"#787b86");
+ root.setProperty("--muted",light?"#5d606b":"#9aa0ae");
+ const _tc=$("themeColor");if(_tc)_tc.setAttribute("content",CS.bg);
  root.setProperty("--card",light?"#f2f3f5":"#2a2e39");
  root.setProperty("--hair",light?"#e6e8ee":"#2a2e39");
  $("legend").style.display=CS.legend?"block":"none";
@@ -1279,7 +1307,7 @@ function openBrokers(){const a=S.derivAcct,oa=oandaCfg();
    <span><div class="bn">Paper Trading</div><div class="bs">Manual backtest · $${fmt(S.replay.balance)} · blind mode available</div></span></button>
   <button class="brokercard" data-bname="deriv" onclick="openConnectDeriv()">
    <span class="bico" style="background:#ff444f">d</span>
-   <span><div class="bn">Deriv</div><div class="bs">${a?`Connected · ${a.loginid} · ${fmt(a.balance)} ${a.currency}${a.isVirtual?" · DEMO":" · 🔴 LIVE"}`:"Connect with API token (Read + Trade)"}</div></span></button>
+   <span><div class="bn">Deriv</div><div class="bs">${a?`Connected · ${a.loginid} · ${fmt(a.balance)} ${a.currency}${a.isVirtual?" · DEMO":" · <span class='livedot'></span>LIVE"}`:"Connect with API token (Read + Trade)"}</div></span></button>
   <button class="brokercard" data-bname="oanda" onclick="openConnectOanda()">
    <span class="bico" style="background:#0b3d2e">O</span>
    <span><div class="bn">OANDA</div><div class="bs">${oa?"Connected · data feed only":"Data feed connect (practice token)"}</div></span></button>
@@ -1356,7 +1384,7 @@ function openAlerts(){const m=MARKETS[S.market],w=S.watch[S.market];
  (S.alerts.length?S.alerts.map((a,i)=>`<div class="wrow" style="padding:12px 4px">
    <div class="mid"><div class="sym" style="font-size:16px">${MARKETS[a.market].label} ${a.dir>0?"≥":"≤"} ${fmt(a.price,MARKETS[a.market].dec)}</div></div>
    <button onclick="deleteAlert(${i})">Delete</button></div>`).join("")
-  :`<div class="note">No active alerts.</div>`));
+  :`<div class="empty"><b>No alerts yet</b>Long-press the chart and tap + to add one at a price.</div>`));
  $("sidepanel").dataset.kind="alerts"}
 function addAlert(){const price=+$("alertPrice").value,w=S.watch[S.market];
  if(!price||!w){$("alertErr").textContent="Enter a price (wait for a live tick first).";return}
@@ -1372,7 +1400,7 @@ function checkAlerts(k,price){if(!S.alerts.length)return;let changed=false;
   a.prev=price;return true});
  if(changed)saveAlerts()}
 function fireAlert(a,price){const msg=a.msg?a.msg+` — now ${fmt(price,MARKETS[a.market].dec)}`:`${MARKETS[a.market].label} crossed ${fmt(a.price,MARKETS[a.market].dec)} — now ${fmt(price,MARKETS[a.market].dec)}`;
- showStatus(`<b>🔔 Price alert</b><div class="note">${msg}</div>`);
+ showStatus(`<b><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Price alert</b><div class="note">${msg}</div>`);
  try{if(window.Notification&&Notification.permission==="granted")new Notification("Price alert",{body:msg})}catch(e){}
  try{const ctx=new(window.AudioContext||window.webkitAudioContext)();
   const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;
@@ -1390,7 +1418,7 @@ function openDrawings(tab){if(tab)drawTab=tab;
  if(drawTab==="Favorites"){
   const favs=TOOLS.filter(t=>S.favorites.includes(t[0]));
   body=`<h3>Favorites</h3>`+(favs.length?`<div class="cardgrid">${favs.map(card).join("")}</div>`
-   :`<div class="note">No favorites yet — tap the star on any tool.</div>`)+
+   :`<div class="empty"><b>No favorite tools</b>Tap the star on any tool below.</div>`)+
    TOOL_CATS.map(([cat,tools])=>`<h3>${cat}</h3><div class="cardgrid">${tools.map(card).join("")}</div>`).join("");
  }else{
   const cat=TOOL_CATS.find(c=>c[0]===drawTab);
@@ -1400,7 +1428,7 @@ function openDrawings(tab){if(tab)drawTab=tab;
   `<div class="tabs">${cats.map(c=>
    `<button class="${drawTab===c?"active":""}" onclick="openDrawings('${c}')">${c}</button>`).join("")}</div>
   ${body}
-  <div class="switchrow"><span>✎★&nbsp; Show favorites on Chart</span>
+  <div class="switchrow"><span>Show favorites on Chart</span>
    <input type="checkbox" ${S.showFav?"checked":""} onchange="S.showFav=this.checked;saveFavorites();buildDrawbar()"></div>
   <div class="note">Magnet is ${S.magnet?"on":"off"} (Tools tab). Long/Short position: tap entry, stop loss, then take profit. Parallel channel: tap line start, line end, then offset. Brush/Path: drag on the chart. Drawings save on this device per symbol.</div>`);
  $("sidepanel").dataset.kind="drawings"}
@@ -1533,7 +1561,7 @@ function derivPanelHtml(){const a=S.derivAcct,m=MARKETS[S.market],w=S.watch[S.ma
  const bid=w.bid!=null?w.bid:w.price,ask=w.ask!=null?w.ask:w.price;
  const spread=w.bid!=null&&w.ask!=null?fmt((ask-bid)*Math.pow(10,m.dec-1),1):"—";
  return`
- <div class="row"><span class="badge ${a.isVirtual?"live":"livemoney"}">${a.isVirtual?"DEMO":"🔴 LIVE — REAL MONEY"}</span>
+ <div class="row"><span class="badge ${a.isVirtual?"live":"livemoney"}">${a.isVirtual?"DEMO":"<span class='livedot'></span>LIVE — REAL MONEY"}</span>
  <span>${a.loginid}</span><b id="dvBal">${fmt(a.balance)} ${a.currency}</b></div>
  ${m.trade?`<div class="sellbuy">
   <button class="sb sellb" onclick="placeOrder(-1)"><div class="p">${fmtSup(bid,m.dec)}</div><div class="t">SELL</div></button>
@@ -1588,8 +1616,8 @@ function hideModal(){$("modal").style.display="none"}
 function placeOrder(dir){const a=S.derivAcct;if(!a||!MARKETS[S.market].trade)return;
  const stake=+$("dvStake").value,mult=+$("dvMult").value,sl=+$("dvSL").value,tp=+$("dvTP").value;
  const sym=MARKETS[S.market].derivOld;
- const warn=!a.isVirtual&&!(sl>0)?`<div class="err">⚠ No stop-loss on a LIVE order.</div>`:"";
- confirmModal(`<h3>${a.isVirtual?"DEMO order":"🔴 REAL MONEY order"}</h3>
+ const warn=!a.isVirtual&&!(sl>0)?`<div class="err">Warning: no stop-loss on a LIVE order.</div>`:"";
+ confirmModal(`<h3>${a.isVirtual?"DEMO order":'<span class=\'livedot\'></span>REAL MONEY order'}</h3>
   <div>${dir>0?"BUY":"SELL"} ${MARKETS[S.market].label} (${sym})<br>
   Stake $${fmt(stake)} · Multiplier x${mult}<br>SL $${fmt(sl)} · TP $${fmt(tp)}<br>
   Account ${a.loginid} · Balance ${fmt(a.balance)} ${a.currency}</div>${warn}`,()=>{
@@ -1602,7 +1630,7 @@ function placeOrder(dir){const a=S.derivAcct;if(!a||!MARKETS[S.market].trade)ret
     if(b.error){$("dvErr").textContent=b.error.message;return}
     tradeSend({portfolio:1});$("dvErr").innerHTML=`<span class="ok">Order placed: contract ${b.buy.contract_id}</span>`})})})}
 function closeContract(id){const a=S.derivAcct;
- confirmModal(`<h3>${a&&!a.isVirtual?"🔴 REAL MONEY — close contract":"Close contract"}</h3>
+ confirmModal(`<h3>${a&&!a.isVirtual?'<span class=\'livedot\'></span>REAL MONEY — close contract':"Close contract"}</h3>
   <div>Contract ${id} will be sold at market.</div>`,()=>{
   tradeSend({sell:id,price:0},d=>{if(d.error){const el=$("dvErr");if(el)el.textContent=d.error.message}
    else tradeSend({portfolio:1})})})}
@@ -1711,7 +1739,7 @@ function openReplaySetup(){
   <div class="alertfield"><label>Timeframe</label><select id="rpTf">
    ${Object.keys(TFS).map(tf=>`<option value="${tf}" ${+tf===S.tf?"selected":""}>${TFS[tf]}</option>`).join("")}</select></div>
   <div class="alertfield"><label>Start from</label><div class="seg">
-   ${[["date","Pick date"],["random","🎲 Random bar (blind)"],["last500","Last 500 bars"]]
+   ${[["date","Pick date"],["random","Random bar (blind)"],["last500","Last 500 bars"]]
     .map(([m,l])=>`<button id="rpMode_${m}" class="${replaySetupMode===m?"active":""}" onclick="setReplayMode('${m}')">${l}</button>`).join("")}
   </div></div>
   <div class="alertfield" id="rpDateWrap" style="display:${replaySetupMode==="date"?"block":"none"}">
@@ -1808,7 +1836,7 @@ function renderReplayBar(){
    <label style="margin:0">TP <input type="number" step="any" id="rpTP" placeholder="3R" oninput="updateReplayPreview()"></label>
    <span class="rpstat" id="rpQtyPreview"></span></div>`;
  $("replaybar").innerHTML=
- `<div class="rprow"><b>${r.blind?"🕶 Blind test":"⏪ Replay"}</b>
+ `<div class="rprow"><b>${r.blind?"Blind test":"Replay"}</b>
   <span class="rpstat">Bar ${pos} of ${total}</span>
   ${r.blind?"":`<span>${qatarDateTime(c.time)} Qatar</span>`}
   <progress value="${pos}" max="${total}"></progress>
@@ -1821,7 +1849,7 @@ function renderReplayBar(){
   <select onchange="replaySetSpeed(this.value)" aria-label="Replay speed">${[0.5,1,2,5,10].map(s=>
    `<option value="${s}" ${s===r.speed?"selected":""}>${s}x</option>`).join("")}</select>
   ${r.blind?"":'<button onclick="openReplayJump()">Jump to date</button>'}
-  <button onclick="openReplayResults()">📊 Results</button>
+  <button onclick="openReplayResults()">Results</button>
   <span class="spacer" style="flex:1"></span>
   <button onclick="exitReplay()">Exit ✕</button></div>
  ${tradeHtml}`;
@@ -2805,7 +2833,7 @@ function openAlerts(){const m=MARKETS[S.market],w=S.watch[S.market];
   <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="addAlert()">Create alert</button>
   <h3>Active alerts</h3>`+
  (S.alerts.filter(a=>!a.paused).length?S.alerts.filter(a=>!a.paused).map(row).join("")
-  :`<div class="note">No active alerts.</div>`)+
+  :`<div class="empty"><b>No alerts yet</b>Long-press the chart and tap + to add one at a price.</div>`)+
  `<h3>Paused</h3>`+
  (S.alerts.filter(a=>a.paused).length?S.alerts.filter(a=>a.paused).map(row).join("")
   :`<div class="note">No paused alerts.</div>`)+
@@ -2817,7 +2845,7 @@ function openAlerts(){const m=MARKETS[S.market],w=S.watch[S.market];
 
 /* ---- candle-touch popup queue ---- */
 const alertPop=document.createElement("div");alertPop.id="alertPop";
-alertPop.innerHTML=`<div class="ap-sym"></div><div class="ap-title">🔔 Alert touched</div>
+alertPop.innerHTML=`<div class="ap-sym"></div><div class="ap-title"><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Alert touched</div>
  <div class="ap-price"></div><div class="ap-meta"></div>
  <div class="ap-btns"><button class="ap-dismiss">Dismiss</button>
  <button class="ap-snooze">Snooze 5m</button></div><div class="ap-q"></div>`;
@@ -2966,7 +2994,7 @@ function openOrderAt(side,type,price){const m=MARKETS[S.market],a=S.derivAcct;
   <div class="alertfield"><label>Quantity</label>
    <input type="number" step="any" id="ordQty" value="1"></div>
   <div class="note">${a&&m.trade
-   ?`Deriv connected (${a.isVirtual?"DEMO":"🔴 LIVE"}). Deriv multiplier contracts execute at market — pending limit/stop prices cannot be placed there, so this opens the Deriv panel with your side selected and every order still asks for confirmation.`
+   ?`Deriv connected (${a.isVirtual?"DEMO":"<span class='livedot'></span>LIVE"}). Deriv multiplier contracts execute at market — pending limit/stop prices cannot be placed there, so this opens the Deriv panel with your side selected and every order still asks for confirmation.`
    :`Paper order — fills when price reaches your level while this page is open. Nothing real is placed.`}</div>
   <div class="err" id="ordErr"></div>
   <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
@@ -3538,7 +3566,7 @@ function openLayouts(){
      <div class="ds">${MARKETS[PRO.layouts[n].market].label} · ${tfLabel(PRO.layouts[n].tf)} · ${PRO.layouts[n].layout} chart(s)</div></div>
     <button class="mini" onclick="loadLayout('${n.replace(/'/g,"\\'")}')">Load</button>
     <button class="mini" onclick="deleteLayout('${n.replace(/'/g,"\\'")}')">Delete</button></div>`).join("")
-   :`<div class="note">No saved layouts yet.</div>`}
+   :`<div class="empty"><b>No saved layouts</b>Save the current setup below to reuse it.</div>`}
   <label>Save current as</label>
   <div style="display:flex;gap:8px"><input type="text" id="layoutName" placeholder="Layout name" style="flex:1">
   <button class="primary" style="padding:0 18px;border-radius:12px" onclick="saveLayout()">Save</button></div>
@@ -3586,6 +3614,7 @@ function openScreener(){
   else if($("scrBody"))$("scrBody").innerHTML=`<div class="note">Loading history… ${done}/${keys.length}</div>`;
  }),i*90))}
 function renderScreener(){const el=$("scrBody");if(!el)return;
+ if(!scrRows.length){el.innerHTML=`<div class="empty"><b>No screener data</b>History could not be loaded from the feed.<br><button class="primary" style="margin-top:12px;padding:10px 22px;border-radius:12px" onclick="scrAt=0;openScreener()">Retry</button></div>`;return}
  const rows=screenerSort(scrRows,scrSort.key,scrSort.dir);
  const th=(key,label)=>`<th onclick="scrSortBy('${key}')">${label}${scrSort.key===key?(scrSort.dir>0?" ↑":" ↓"):""}</th>`;
  el.innerHTML=`<table class="proTable"><tr>${th("label","Symbol")}${th("price","Price")}
@@ -3628,6 +3657,7 @@ async function openCalendar(){
    `<div class="note">Source: your Market Monitor news feed (USD events). Times in Qatar time.</div>`;
  }catch(err){const el=$("calBody");if(el)el.innerHTML=
   `<div class="note">Calendar feed unavailable (${err.message}). No events are faked.</div>
+   <button class="actrow" onclick="calCache=null;calAt=0;openCalendar()"><span>Retry</span><span>›</span></button>
    <button class="actrow" onclick="window.open('https://shammashamza.github.io/market-monitor-bots/','_blank')"><span>Open Market Monitor</span><span>›</span></button>`}}
 function openNews(){openCalendar();
  const t=document.querySelector(".sheettitle");if(t)t.textContent="News & calendar"}
@@ -3795,8 +3825,10 @@ openAnalysis=function(){_origOpenAnalysis();
    ${hcard("objects","Watchlists","openWatchlists()")}
    ${hcard("charttype","Snapshot / Export","openSnapshot()")}
    ${hcard("objects","Drawing templates","openTemplates()")}
+   ${hcard("alerts","Help & gestures","openHelp()")}
   </div>
-  <div class="note">Not available here (not faked): Level 2 depth, fundamentals, Pine editor, social/community, tick history beyond Deriv's feed.</div>`)};
+  <div class="note">Not available here (not faked): Level 2 depth, fundamentals, Pine editor, social/community, tick history beyond Deriv's feed.</div>
+  <div class="versionfoot">Trading Chart v1.0 · 23 Dec 2026 · Qatar time (UTC+3)</div>`)};
 
 /* ---------- restore saved chart type / compare ---------- */
 if(PRO.chartType&&PRO.chartType!=="candles"){
@@ -3829,6 +3861,31 @@ if(PRO.compare)setTimeout(()=>setCompare(PRO.compare),1500);
  window.kickOverlaySync=kick;
 })();
 
+
+/* ---- final polish: help, offline, a11y labels ---- */
+function openHelp(){openSheet(sheetHead("Help & gestures")+
+ `<div class="helprow"><b>Bar counter</b><span>Circle next to the symbol name counts down to candle close; in replay it shows the bar number.</span></div>
+  <div class="helprow"><b>Long-press legend</b><span>Add alert / order / indicator, symbol details, copy price, settings.</span></div>
+  <div class="helprow"><b>Long-press scale</b><span>Price-scale menu: reset, auto, regular / percent / log, Scales and lines.</span></div>
+  <div class="helprow"><b>+ alert button</b><span>Long-press the chart, tap + on the price scale to add an alert, order or horizontal line at that price.</span></div>
+  <div class="helprow"><b>Drag alert</b><span>Drag the alert chip or line to move its price. Trash icon deletes it. A popup fires when a candle touches the line.</span></div>
+  <div class="helprow"><b>Favorite tools</b><span>Star tools in Drawings, then enable "Show favorites on Chart" for the right-edge toolbar.</span></div>
+  <div class="helprow"><b>Blind replay</b><span>Bar replay with random blind start hides symbol and dates so you cannot use hindsight. Place trades, then check Results.</span></div>
+  <div class="helprow"><b>Feed</b><span>Deriv public stream by default, no token needed. OANDA is data-only with a free practice token. Delayed or fallback data is always labelled — never shown as live.</span></div>
+  <div class="helprow"><b>Broker</b><span>Deriv connect uses a Read + Trade token pasted only in this page, kept in session storage, wiped on disconnect. Every order asks for confirmation; real-money orders show a red LIVE warning. Paper trading never places real orders.</span></div>
+  <div class="versionfoot">Trading Chart v1.0 · 23 Dec 2026</div>`);
+ $("sidepanel").dataset.kind="help"}
+function syncOffline(){const b=$("offlineBar");if(b)b.classList.toggle("on",!navigator.onLine)}
+addEventListener("online",()=>{syncOffline();try{connectDerivFeed()}catch(e){}});
+addEventListener("offline",syncOffline);syncOffline();
+/* label icon-only buttons for screen readers (dynamic sheets included) */
+(function(){let t=0;
+ function label(){document.querySelectorAll("button:not([aria-label])").forEach(b=>{
+  const txt=(b.textContent||"").trim();
+  if(!txt)b.setAttribute("aria-label",b.title||"Button");
+  else if(txt.length<=2)b.setAttribute("aria-label",txt==="✕"?"Close":txt==="★"?"Favorite":txt==="+"?"Add":txt==="›"?"Open":txt==="‹"||txt==="<"?"Back":txt)})}
+ new MutationObserver(()=>{clearTimeout(t);t=setTimeout(label,120)})
+  .observe(document.body,{childList:true,subtree:true});label()})();
 </script>
 </body>
 </html>

@@ -3,7 +3,7 @@
    cache only as offline fallback).
    CDN chart library: cache-first (versioned URL, immutable).
    Other same-origin assets: stale-while-revalidate. */
-const CACHE = "tc-shell-v1";
+const CACHE = "tc-shell-v2";
 const CDN_LIB = "https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
 
 self.addEventListener("install", (e) => {
