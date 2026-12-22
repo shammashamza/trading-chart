@@ -349,17 +349,17 @@ button,select,input{min-height:40px}
  body.view-chart #chartArea{display:flex}
 }
 /* ---- alert logic upgrade (video flow) ---- */
-#plusBtn{position:absolute;z-index:7;width:30px;height:30px;border:none;border-radius:7px;background:#131722;color:#fff;font-size:21px;font-weight:600;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;touch-action:none}
+#plusBtn{position:absolute;z-index:7;width:28px;height:28px;border:none;border-radius:6px;background:#131722;color:#fff;font-size:18px;font-weight:600;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;touch-action:none}
 #plusBtn:active{transform:scale(.94)}
 #alertLayer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
-.alertline{position:absolute;left:0;right:0;height:28px;margin-top:-14px;pointer-events:none}
-.alertline:before{content:"";position:absolute;left:0;right:72px;top:50%;border-top:1.5px dashed #434651}
+.alertline{position:absolute;left:0;right:0;top:0;height:28px;pointer-events:none;will-change:transform}
+.alertline:before{content:"";position:absolute;left:0;right:72px;top:50%;border-top:1px dashed #f7931a}
 .alertline.paused{opacity:.45}
-.alertline .alchip{position:absolute;left:16%;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:7px;max-width:52%;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:4px 6px 4px 10px;font-size:13px;font-weight:500;white-space:nowrap;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.alertline .alchip{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;height:28px;max-width:min(62%,330px);background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0 4px 0 9px;font-size:13px;line-height:1;font-weight:500;white-space:nowrap;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.10)}
 .alertline .alchip .altxt{overflow:hidden;text-overflow:ellipsis}
-.alertline .altrash{border:none;background:transparent;color:var(--muted);font-size:15px;padding:2px 4px;cursor:pointer;flex:0 0 auto}
-.alertline .alhandle{position:absolute;right:82px;top:50%;transform:translateY(-50%);width:13px;height:13px;border-radius:50%;background:var(--panel);border:2.5px solid #2962ff;pointer-events:auto;cursor:grab;touch-action:none}
-.alertline .alscale{position:absolute;right:0;top:50%;transform:translateY(-50%);width:70px;background:#131722;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:3px 0;border-radius:4px;font-variant-numeric:tabular-nums;pointer-events:auto;cursor:grab;touch-action:none}
+.alertline .altrash{border:none;background:transparent;color:var(--muted);width:22px;height:22px;padding:0;cursor:pointer;flex:0 0 22px;display:flex;align-items:center;justify-content:center}.alertline .altrash svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.alertline .alhandle{position:absolute;right:80px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid #2962ff;box-sizing:border-box;pointer-events:auto;cursor:grab;touch-action:none}
+.alertline .alscale{position:absolute;right:0;top:50%;transform:translateY(-50%);width:70px;height:20px;line-height:20px;background:#131722;color:#fff;font-size:12px;font-weight:600;text-align:center;padding:0;will-change:transform;border-radius:4px;font-variant-numeric:tabular-nums;pointer-events:auto;cursor:grab;touch-action:none}
 .sheet.darkmenu{background:#1c1e24;color:#fff}
 .sheet.darkmenu .ctxrow{color:#f0f3fa;border-bottom-color:#2a2e39}
 .sheet.darkmenu .grab{background:#434651}
@@ -2557,22 +2557,28 @@ document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{
  if(v==="brokers"){openBrokers();return}
  if(v==="settings"){openChartSettings();return}
  closeSheets();showView(v)});
-const barCounterText=(remain,tf)=>remain<60?String(Math.max(0,remain))
- :Math.floor(remain/60)+":"+String(remain%60).padStart(2,"0");
+const barCounterText=remain=>{remain=Math.max(0,Math.ceil(remain));
+ if(remain<60)return String(remain);
+ if(remain<3600)return Math.floor(remain/60)+":"+String(remain%60).padStart(2,"0");
+ return Math.floor(remain/3600)+":"+String(Math.floor(remain%3600/60)).padStart(2,"0")
+  +":"+String(remain%60).padStart(2,"0")};
 function updateBarCounter(){const el=$("barCounter"),num=$("barCounterIn");if(!el||!num)return;
  try{if(S.replay.on){const x=S.replay.idx+1,total=Math.max(1,S.replay.endIdx+1);
    num.textContent=String(x);el.style.setProperty("--bcprog",Math.min(1,x/total).toFixed(3));
    el.title="Replay bar "+x+" of "+total}
-  else{const now=Math.floor(Date.now()/1000),remain=S.tf-(now%S.tf);
-   num.textContent=barCounterText(remain,S.tf);
-   el.style.setProperty("--bcprog",(1-remain/S.tf).toFixed(3));
-   el.title="Seconds to bar close"}}catch(e){}}
-setInterval(()=>{updateBarCounter();
- const remain=S.tf-(Math.floor(Date.now()/1000)%S.tf);
- $("countdown").textContent=String(Math.floor(remain/60)).padStart(2,"0")+":"+
-  String(remain%60).padStart(2,"0");
+  else{const tf=Math.max(1,S.tf),nowMs=Date.now(),
+    remainMs=(Math.ceil(nowMs/1000/tf)*tf*1000)-nowMs,
+    remain=remainMs<=0?tf:remainMs/1000;
+   num.textContent=barCounterText(remain);
+   el.style.setProperty("--bcprog",Math.min(1,Math.max(0,1-remain/tf)).toFixed(3));
+   el.title="Time to bar close"}}catch(e){}}
+setInterval(updateBarCounter,250);updateBarCounter();
+setInterval(()=>{
+ const tf=Math.max(1,S.tf),nowMs=Date.now(),
+  remainMs=(Math.ceil(nowMs/1000/tf)*tf*1000)-nowMs;
+ $("countdown").textContent=barCounterText(remainMs<=0?tf:remainMs/1000);
  if(S.feedState==="live"&&Date.now()/1000-S.lastTick>30){S.feedState="fallback"}
- setBadge()},1000);
+ setBadge()},250);
 buildTfPills();renderWatch();updateLegend(null);sizeOverlay();loadFeed();
 (window.requestIdleCallback||(fn=>setTimeout(fn,300)))(()=>{try{buildDrawbar()}catch(e){}},{timeout:2000});
 /* lazy-load older bars when panning to the left edge (initial payload stays 500) */
@@ -2644,25 +2650,56 @@ addEventListener("keydown",e=>{if(e.key==="Escape")hideAlertDlg()});
 
 /* ---- alert lines on chart ---- */
 let alertDrag=null,alertSig="";
+const alertRowEls=new Map();
+const ALERT_LABEL_GAP=18;
+function staggerOffset(y,others){let off=0;
+ for(const o of others){if(o==null||!isFinite(o))continue;
+  const d=y+off-o;if(Math.abs(d)<ALERT_LABEL_GAP)
+   off+=(d===0?ALERT_LABEL_GAP:(d>0?ALERT_LABEL_GAP-d:-(ALERT_LABEL_GAP+d)))}
+ return off}
+function positionAlertLines(){
+ const alerts=S.alerts.filter(a=>a.market===S.market);
+ const ys=new Map();let lastY=null;
+ try{const c=visibleCandles();
+  if(c.length)lastY=candleSeries.priceToCoordinate(c[c.length-1].close)}catch(e){}
+ for(const a of alerts){let y=null;
+  try{y=candleSeries.priceToCoordinate(a.price)}catch(e){}
+  ys.set(a.id,y)}
+ for(const a of alerts){const els=alertRowEls.get(a.id);if(!els)continue;
+  const y=ys.get(a.id);
+  if(y==null||!isFinite(y)){els.row.style.display="none";continue}
+  els.row.style.display="block";
+  els.row.style.transform=`translateY(${y-14}px)`;
+  const others=[lastY,...alerts.filter(x=>x.id!==a.id).map(x=>ys.get(x.id))];
+  const off=staggerOffset(y,others);
+  els.scale.style.transform=`translateY(calc(-50% + ${off}px))`}
+ /* plus button: never cover scale numbers or the alert handle/label */
+ if(typeof plusBtn!=="undefined"&&plusBtn.style.display==="flex"
+    &&typeof plusY==="number"){
+  const near=[...ys.values()].some(y=>y!=null&&Math.abs(y-plusY)<22);
+  if(SP.position==="left"){plusBtn.style.left=(near?118:74)+"px";plusBtn.style.right="auto"}
+  else{plusBtn.style.right=(near?118:74)+"px";plusBtn.style.left="auto"}}}
 function renderAlertLines(force){
- if(alertDrag&&!force)return;
+ if(alertDrag&&!force){positionAlertLines();return}
  const m=MARKETS[S.market];
- const rows=S.alerts.filter(a=>a.market===S.market).map(a=>{
-  const y=candleSeries.priceToCoordinate(a.price);
-  return{a,y:y==null?null:Math.round(y)}}).filter(r=>r.y!=null);
- const sig=S.market+"|"+rows.map(r=>r.a.id+":"+r.a.price+":"+r.y+":"+(r.a.paused?1:0)).join(",");
- if(!force&&sig===alertSig)return;alertSig=sig;
- alertLayer.innerHTML=rows.map(({a,y})=>
-  `<div class="alertline${a.paused?" paused":""}" data-alid="${a.id}" style="top:${y}px">
-    <div class="alchip" data-alid="${a.id}"><span class="altxt">${alertLabel(a)}${a.paused?" · Paused":""}</span>
-     <button class="altrash" data-alid="${a.id}" aria-label="Delete alert">🗑</button></div>
-    <div class="alhandle" data-alid="${a.id}"></div>
-    <div class="alscale" data-alid="${a.id}">${fmt(a.price,m.dec)}</div></div>`).join("");
- alertLayer.querySelectorAll(".altrash").forEach(b=>{
-  b.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault()});
-  b.addEventListener("click",e=>{e.stopPropagation();confirmDeleteAlert(b.dataset.alid)})});
- alertLayer.querySelectorAll(".alchip,.alhandle,.alscale").forEach(el=>{
-  el.addEventListener("pointerdown",e=>startAlertDrag(e,el.dataset.alid))});
+ const rows=S.alerts.filter(a=>a.market===S.market);
+ const sig=S.market+"|"+rows.map(r=>r.id+":"+r.price+":"+(r.paused?1:0)).join(",");
+ if(force||sig!==alertSig){alertSig=sig;alertRowEls.clear();
+  alertLayer.innerHTML=rows.map(a=>
+   `<div class="alertline${a.paused?" paused":""}" data-alid="${a.id}">
+     <div class="alchip" data-alid="${a.id}"><span class="altxt">${alertLabel(a)}${a.paused?" · Paused":""}</span>
+      <button class="altrash" data-alid="${a.id}" aria-label="Delete alert"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>
+     <div class="alhandle" data-alid="${a.id}"></div>
+     <div class="alscale" data-alid="${a.id}">${fmt(a.price,m.dec)}</div></div>`).join("");
+  alertLayer.querySelectorAll(".alertline").forEach(row=>{
+   alertRowEls.set(row.dataset.alid,{row,
+    scale:row.querySelector(".alscale"),txt:row.querySelector(".altxt")})});
+  alertLayer.querySelectorAll(".altrash").forEach(b=>{
+   b.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault()});
+   b.addEventListener("click",e=>{e.stopPropagation();confirmDeleteAlert(b.dataset.alid)})});
+  alertLayer.querySelectorAll(".alchip,.alhandle,.alscale").forEach(el=>{
+   el.addEventListener("pointerdown",e=>startAlertDrag(e,el.dataset.alid))})}
+ positionAlertLines();
 }
 function startAlertDrag(e,id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
  e.stopPropagation();e.preventDefault();haptic();
@@ -2674,7 +2711,7 @@ function startAlertDrag(e,id){const a=S.alerts.find(x=>x.id===id);if(!a)return;
   if(Math.abs(ev.clientY-alertDrag.sy)>5)alertDrag.moved=true;
   a.price=p;
   const row=alertLayer.querySelector(`.alertline[data-alid="${id}"]`);
-  if(row){row.style.top=y+"px";
+  if(row){row.style.transform=`translateY(${y-14}px)`;
    row.querySelector(".altxt").textContent=alertLabel(a)+(a.paused?" · Paused":"");
    row.querySelector(".alscale").textContent=fmt(p,MARKETS[a.market].dec)}};
  const up=()=>{removeEventListener("pointermove",move,true);
@@ -2882,17 +2919,16 @@ checkAlerts=function(k,price){
 };
 
 /* ---- plus button at crosshair price ---- */
-let plusPrice=null,plusHideTimer=null;
+let plusPrice=null,plusHideTimer=null,plusY=null;
 chart.subscribeCrosshairMove(p=>{
  if(p&&p.point&&S.tool==="cursor"&&!isBlind()){
   const price=candleSeries.coordinateToPrice(p.point.y);
   if(price!=null&&isFinite(price)){plusPrice=price;
-   plusBtn.style.display="flex";
-   plusBtn.style.top=Math.max(2,p.point.y-15)+"px";
-   if(SP.position==="left"){plusBtn.style.left="74px";plusBtn.style.right="auto"}
-   else{plusBtn.style.right="74px";plusBtn.style.left="auto"}
+   plusBtn.style.display="flex";plusY=p.point.y;
+   plusBtn.style.top=Math.max(2,p.point.y-14)+"px";
+   positionAlertLines()
    clearTimeout(plusHideTimer);
-   plusHideTimer=setTimeout(()=>{plusBtn.style.display="none"},3500);
+   plusHideTimer=setTimeout(()=>{plusBtn.style.display="none";plusY=null},3500);
    return}}
 });
 plusBtn.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault()});
@@ -3767,6 +3803,31 @@ if(PRO.chartType&&PRO.chartType!=="candles"){
  const _restoreType=()=>{try{setChartType(PRO.chartType);closeSheets()}catch(e){}};
  setTimeout(_restoreType,300)}
 if(PRO.compare)setTimeout(()=>setCompare(PRO.compare),1500);
+
+/* ---- live overlay sync: alert lines/drawings track candles every frame
+   while panning/zooming/scrolling (incl. vertical price-scale drags, which
+   fire no logical-range change) — no throttle/debounce lag ---- */
+(function(){let until=0,raf=0;
+ function frame(){raf=0;
+  try{drawOverlay()}catch(e){}
+  try{positionAlertLines()}catch(e){}
+  try{const c=visibleCandles(),cd=$("countdown");
+   if(c.length&&cd.style.display!=="none"){
+    const y=candleSeries.priceToCoordinate(c[c.length-1].close);
+    if(y!=null)cd.style.top=(y+9)+"px"}}catch(e){}
+  if(performance.now()<until)raf=requestAnimationFrame(frame)}
+ function kick(ms){until=Math.max(until,performance.now()+(ms||350));
+  if(!raf)raf=requestAnimationFrame(frame)}
+ try{chart.timeScale().subscribeVisibleLogicalRangeChange(()=>kick(350))}catch(e){}
+ try{chart.timeScale().subscribeVisibleTimeRangeChange(()=>kick(350))}catch(e){}
+ try{chart.subscribeCrosshairMove(()=>kick(120))}catch(e){}
+ const wrap=$("chartwrap");
+ ["pointerdown","pointermove","touchstart","touchmove","wheel"].forEach(ev=>
+  wrap.addEventListener(ev,()=>kick(400),{passive:true}));
+ addEventListener("pointerup",()=>kick(400),{passive:true});
+ addEventListener("resize",()=>kick(400),{passive:true});
+ window.kickOverlaySync=kick;
+})();
 
 </script>
 </body>
