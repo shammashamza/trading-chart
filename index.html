@@ -142,7 +142,19 @@ tr.clickable{cursor:pointer}
 .badge{font-size:10px;font-weight:700;padding:4px 8px;border-radius:9px;border:1px solid var(--border);color:var(--muted);letter-spacing:.4px}
 .badge.live{color:#fff;background:#089981;border-color:#089981}
 .badge.livemoney{color:#fff;background:#d32f2f;border-color:#d32f2f}
-#replaybar{display:none;align-items:center;gap:6px;padding:8px 10px;background:var(--panel);color:var(--text);border-top:1px solid var(--hair);flex-wrap:wrap;font-size:13px}
+#replaybar{display:none;position:absolute;left:8px;right:8px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:12;flex-direction:column;gap:8px;padding:10px 12px;background:var(--panel);color:var(--text);border-radius:20px;box-shadow:var(--shadow);font-size:13px;max-height:52dvh;overflow-y:auto}
+#replaybar .rprow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#replaybar button{border-radius:999px;padding:8px 13px;font-weight:600}
+#replaybar button.iconbtn{width:42px;height:42px;padding:0;font-size:16px}
+#replaybar select{border-radius:999px;padding:8px 10px}
+#replaybar input[type=number]{width:86px;border-radius:10px;padding:8px}
+#replaybar progress{flex:1;min-width:80px;height:6px;accent-color:var(--blue)}
+#replaybar .rpstat{font-variant-numeric:tabular-nums;font-weight:600}
+body.blind-replay #watchPanel{display:none}
+.replaysetup .alertfield select,.replaysetup .alertfield input{width:100%;padding:13px 14px;border-radius:12px;font-size:16px;background:var(--panel)}
+.replaysetup .seg{display:flex;gap:6px;flex-wrap:wrap}
+.replaysetup .seg button{flex:1;border-radius:999px;padding:11px 8px;font-weight:600;background:var(--card);border:none;color:var(--text)}
+.replaysetup .seg button.active{background:#1c1e24;color:#fff}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:center;justify-content:center}
 #modal .box{background:var(--panel);color:var(--text);border-radius:16px;padding:18px;width:340px;max-width:92vw;line-height:1.6}
 .buy{background:#089981!important;border-color:#089981!important;color:#fff;font-weight:700}
@@ -170,13 +182,13 @@ tr.clickable{cursor:pointer}
 .sellbuy .spread{font-size:14px;min-width:36px;text-align:center}
 .switchrow{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 4px;font-size:16px}
 .switchrow input{width:52px;height:30px;accent-color:#34c759}
-@media(min-width:821px){
+@media(min-width:768px){
  #sheetBackdrop{display:none}
  .sheet{left:auto;right:18px;width:520px;max-width:calc(100vw - 36px);bottom:18px;border-radius:24px}
  #bottomNav{display:none}
  #watchRows{padding-bottom:20px}
 }
-@media(max-width:820px){
+@media(max-width:767px){
  #watchPanel{flex:1;width:auto;border-right:none}
  #chartArea{display:none}
  body.view-chart #watchPanel{display:none}
@@ -222,6 +234,106 @@ tr.clickable{cursor:pointer}
 .fiblevels .fl{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:8px 10px;font-size:15px;font-variant-numeric:tabular-nums}
 .fiblevels .fl input[type=checkbox]{width:20px;height:20px;accent-color:#1c1e24}
 .fiblevels .fl input[type=color]{width:34px;height:26px;padding:1px;margin-left:auto}
+
+/* ===== responsive: all devices ===== */
+html,body{max-width:100%;overflow-x:hidden}
+#app{height:100dvh;height:100svh}
+img,canvas,table{max-width:100%}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#tester{max-height:min(82dvh,760px)}
+button,select,input{min-height:40px}
+.tabs button,.tfpills button{min-height:42px}
+.actrow,.ctxrow{min-height:52px}
+.chk{min-height:48px}
+.toolcard .star{width:40px;height:40px}
+#drawToolbar button{width:42px;height:42px}
+#replaybar button,#replaybar select,#replaybar input{min-height:40px}
+#legend{min-width:0}
+#legend .lgname{min-width:0;max-width:100%}
+#legend .lgname #lgName{min-width:0}
+#chartPills,#drawPills{min-width:0}
+.pill{min-width:0}
+.pill #symPillText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pill.icons{flex:0 0 auto}
+#favBar{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* tablets + desktop: watchlist panel + chart, docked sheets */
+@media(min-width:768px){
+ #watchPanel{flex:0 0 clamp(290px,32vw,380px);width:clamp(290px,32vw,380px)}
+ .sheet{width:min(520px,calc(100vw - 340px));min-width:min(420px,calc(100vw - 36px))}
+ #bottomNav{display:none}
+}
+@media(min-width:1025px){
+ #watchPanel{flex-basis:380px;width:380px}
+ .sheet{width:540px}
+}
+/* ultrawide: cap floating chrome, chart uses the space */
+@media(min-width:1920px){
+ #watchPanel{flex-basis:420px;width:420px}
+ .sheet{width:560px;right:28px;bottom:28px}
+ #chartPills,#drawPills{width:min(1500px,100%);margin:0 auto}
+ #replaybar{left:50%;right:auto;transform:translateX(-50%);width:min(1150px,calc(100% - 24px))}
+ #legend{left:22px;top:18px}
+}
+/* large phones */
+@media(max-width:767px) and (min-width:430px){
+ .wrow .sym,.wrow .pr{font-size:21px}
+}
+/* small phones 320-390 */
+@media(max-width:400px){
+ #chartPills,#drawPills{padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+ .pill{min-height:56px;padding:6px 12px 6px 7px;font-size:16px;gap:6px}
+ .pill .coin{flex-basis:34px;width:34px;height:34px;font-size:13px}
+ .pill .tf{font-size:15px;margin-left:2px}
+ .pill.icons{padding:6px 7px}
+ .pill.icons button{width:40px;height:40px}
+ .pill.icons button svg{width:21px;height:21px}
+ #drawPills .pill{min-height:56px}
+ #legend{top:8px;left:10px;max-width:calc(100% - 66px)}
+ #legend .lgname{font-size:17px;gap:6px}
+ #backBtn{top:8px;right:8px}
+ .circlebtn{width:42px;height:42px;flex-basis:42px}
+ .wrow{padding:10px 12px;gap:10px}
+ .wrow .coin{flex-basis:40px;width:40px;height:40px}
+ .wrow .sym,.wrow .pr{font-size:18px}
+ .wrow .nm,.wrow .ch{font-size:14px}
+ .wl-top,.wl-chips{padding-left:12px;padding-right:12px}
+ .sheet{padding-left:12px;padding-right:12px}
+ .cardgrid{gap:8px}
+ .toolcard{font-size:13px;padding:16px 4px 12px;min-height:88px}
+ .sheettitle{font-size:18px}
+ #replaybar{left:6px;right:6px;bottom:calc(72px + env(safe-area-inset-bottom));padding:9px}
+ #replaybar input[type=number]{width:72px}
+ #replaybar button{padding:7px 10px}
+ #favBar{top:64px;max-height:calc(100% - 150px)}
+ #gotoRT{bottom:78px}#undoBtn{bottom:78px;left:10px}
+ .grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+}
+/* phone landscape / short heights */
+@media(max-height:520px){
+ .pill,#drawPills .pill{min-height:48px;font-size:16px;padding-top:4px;padding-bottom:4px}
+ .pill .coin{flex-basis:32px;width:32px;height:32px}
+ .pill.icons button{width:40px;height:40px}
+ #chartPills,#drawPills{padding-top:5px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+ #legend{top:6px}
+ #legend .lgname{font-size:16px}
+ #legend .indchip{margin-top:5px;padding:2px 9px}
+ #backBtn{top:6px}
+ #favBar{top:52px;max-height:calc(100% - 116px)}
+ #stepBanner{top:6px;padding:7px 12px;font-size:14px}
+ #drawToolbar{top:4px;padding:3px 6px}
+ #palettePop{top:52px;max-height:calc(100dvh - 70px);overflow-y:auto}
+ .sheet{max-height:96dvh}
+ #tester{max-height:94dvh}
+ #replaybar{bottom:calc(62px + env(safe-area-inset-bottom));max-height:58dvh}
+ #bottomNav button{min-height:48px}
+ .wrow{padding-top:8px;padding-bottom:8px}
+ .wl-top{padding-top:8px}
+ #gotoRT{bottom:66px}#undoBtn{bottom:66px}
+}
+@media(max-height:520px) and (max-width:767px){
+ /* landscape phone: chart gets the width, watchlist stays one tap away */
+ body.view-chart #chartArea{display:flex}
+}
 </style>
 </head>
 <body>
@@ -315,7 +427,7 @@ const OANDA_GRAN={60:"M1",180:"M1",300:"M5",900:"M15",1800:"M30",3600:"H1",14400
 const S={market:"gold",tf:900,feed:"deriv",candles:[],lastTick:0,feedState:"connecting",
  ind:{ema:false,vwap:false,volume:false,rsi:false,macd:false},
  tool:"cursor",magnet:false,tradeDir:0,drawings:{},tradeLines:{},watch:{},following:true,
- replay:{on:false,idx:0,playing:false,speed:1,timer:null,paper:null,balance:100,trades:[]},
+ replay:{on:false,idx:0,startIdx:0,endIdx:0,playing:false,speed:1,timer:null,paper:null,balance:100,balance0:100,riskPct:1,costR:0.05,blind:false,mode:"last500",trades:[]},
  derivAcct:null,oanda:null,sourceLabel:"Deriv",chartType:"candles",favorites:["trendline","horizontal","fib","rect"],showFav:false,alerts:[],dayOpen:{},firstTick:{},watchErr:{},view:"watch"};
 try{S.drawings=JSON.parse(localStorage.getItem("tc_drawings")||"{}")}catch(e){}
 try{S.tradeLines=JSON.parse(localStorage.getItem("tc_tradelines")||"{}")}catch(e){}
@@ -416,13 +528,47 @@ function runBacktest(c,strategy,o){
  let bal=o.capital,peak=bal,maxDD=0;const equity=[bal];
  for(const t of trades){t.pnl=bal*o.riskPct/100*t.r;bal+=t.pnl;equity.push(bal);
   peak=Math.max(peak,bal);maxDD=Math.max(maxDD,(peak-bal)/peak*100)}
- const wins=trades.filter(t=>t.r>0),grossW=wins.reduce((a,t)=>a+t.r,0),
-  grossL=Math.abs(trades.filter(t=>t.r<=0).reduce((a,t)=>a+t.r,0));
- return{trades,equity,net:bal-o.capital,netPct:(bal/o.capital-1)*100,
-  winPct:trades.length?wins.length/trades.length*100:0,
-  pf:grossL?grossW/grossL:(grossW?Infinity:0),maxDD,
-  avgR:trades.length?trades.reduce((a,t)=>a+t.r,0)/trades.length:0,
-  totalR:trades.reduce((a,t)=>a+t.r,0)}}
+ const a=tradeAnalytics(trades,o.capital);
+ return{...a,trades,equity,maxDD}}
+
+/* ============ manual backtest analytics (pure, node-testable) ============ */
+function tradeAnalytics(trades,balance0){
+ const ts=trades||[],start=+balance0||0,equity=[start];let bal=start,peak=start,maxDD=0,maxDDamt=0;
+ for(const t of ts){bal+=(+t.pnl||0);equity.push(bal);peak=Math.max(peak,bal);
+  if(peak>0)maxDD=Math.max(maxDD,(peak-bal)/peak*100);maxDDamt=Math.max(maxDDamt,peak-bal)}
+ const wins=ts.filter(t=>(+t.pnl||0)>0),losses=ts.filter(t=>(+t.pnl||0)<0);
+ const grossW=wins.reduce((a,t)=>a+(+t.pnl||0),0),grossL=Math.abs(losses.reduce((a,t)=>a+(+t.pnl||0),0));
+ const totalR=ts.reduce((a,t)=>a+(+t.r||0),0);
+ const best=ts.length?ts.reduce((a,t)=>(+t.r||0)>(+a.r||0)?t:a,ts[0]):null;
+ const worst=ts.length?ts.reduce((a,t)=>(+t.r||0)<(+a.r||0)?t:a,ts[0]):null;
+ return{trades:ts,equity,net:bal-start,netPct:start?(bal/start-1)*100:0,finalBalance:bal,
+  winPct:ts.length?wins.length/ts.length*100:0,wins:wins.length,losses:losses.length,
+  pf:grossL?grossW/grossL:(grossW?Infinity:0),maxDD,maxDDamt,
+  avgR:ts.length?totalR/ts.length:0,totalR,
+  expectancy:ts.length?(bal-start)/ts.length:0,expectancyR:ts.length?totalR/ts.length:0,
+  best,worst,bestR:best?+best.r||0:0,worstR:worst?+worst.r||0:0}}
+function replayTradeMath(dir,entry,exit,sl,riskAmt,costR,frac){
+ const dist=Math.abs(entry-sl);if(!dist||!dir)return null;
+ const f=frac==null?1:frac,cost=+costR||0;
+ const rGross=(dir>0?(exit-entry):(entry-exit))/dist,r=rGross-cost;
+ return{dist,qty:(+riskAmt||0)/dist,rGross,r,pnl:(+riskAmt||0)*f*r,frac:f}}
+function blindStartIndex(n,rand){
+ const rnd=typeof rand==="function"?rand:Math.random;
+ if(n<30)return 0;
+ const lo=Math.min(50,Math.max(10,n-20));
+ const hi=Math.max(lo,n-101>=lo?n-101:n-11);
+ return lo+Math.floor(rnd()*(hi-lo+1))}
+function blindText(blind,real){return blind?"Blind test":real}
+function tradesToCsv(trades,blind){
+ const esc=v=>{const x=v==null?"":String(v);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+ const date=(t,idx)=>blind?(idx!=null?"bar "+idx:""):
+  (typeof qatarDateTime==="function"&&t?qatarDateTime(t):(t?new Date(t*1000).toISOString():""));
+ const rows=[["entry_date","exit_date","direction","entry","sl","tp","exit","r","pnl","result","reason"]];
+ for(const t of trades||[])rows.push([date(t.entryTime,t.entryIdx),date(t.exitTime,t.exitIdx),
+  t.dir>0?"LONG":"SHORT",(+t.entry).toFixed(5),t.sl==null?"":(+t.sl).toFixed(5),
+  t.tp==null?"":(+t.tp).toFixed(5),(+t.exit).toFixed(5),(+t.r).toFixed(3),(+t.pnl).toFixed(2),
+  (+t.pnl)>0?"WIN":(+t.pnl)<0?"LOSS":"BREAKEVEN",t.reason||""]);
+ return rows.map(r=>r.map(esc).join(",")).join("\n")}
 
 /* ============ chart settings (persisted) ============ */
 const CS_DEFAULTS={up:"#ffffff",down:"#434651",wickSame:false,wickUp:"#131722",wickDown:"#131722",
@@ -459,7 +605,7 @@ function saveChartSettings(){try{localStorage.setItem("tc_chart_settings_v2",JSO
 function isLightBg(){const n=parseInt(CS.bg.slice(1),16);
  return(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))>150}
 function updateWatermark(){const w=$("watermark");if(!w)return;
- w.innerHTML=`<div class="wmTf">${TF_WM[S.tf]||""}</div><div class="wmName">${MARKETS[S.market].full}</div>`;
+ w.innerHTML=`<div class="wmTf">${TF_WM[S.tf]||""}</div><div class="wmName">${blindText(isBlind(),MARKETS[S.market].full)}</div>`;
  w.style.display=CS.watermark?"flex":"none";
  w.style.color=isLightBg()?"#eef0f4":hexToRgba(CS.scaleText,0.09)}
 function applyChartSettings(volColors){
@@ -495,6 +641,11 @@ function applyChartSettings(volColors){
 
 /* ============ chart ============ */
 document.documentElement.style.setProperty("--bg",CS.bg);$("chartwrap").style.background=CS.bg;
+function qatarTickFormatter(t){const d=new Date(t*1000);
+ const hm=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
+ return hm==="00:00"?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",day:"2-digit",month:"short"}).format(d):hm}
+function blindTickFormatter(){return""}
+function isBlind(){return !!(S.replay&&S.replay.on&&S.replay.blind)}
 const chart=LightweightCharts.createChart($("chart"),{
  layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:CS.scaleText,fontSize:CS.fontSize,fontFamily:"'Trebuchet MS',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif",attributionLogo:false},
  grid:{vertLines:{visible:CS.gridV,color:CS.gridColor},horzLines:{visible:CS.gridH,color:CS.gridColor}},
@@ -502,10 +653,8 @@ const chart=LightweightCharts.createChart($("chart"),{
   vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
  rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor},
  timeScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor,timeVisible:true,secondsVisible:false,rightOffset:4,barSpacing:9,
-  tickMarkFormatter:t=>{const d=new Date(t*1000);
-   const hm=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
-   return hm==="00:00"?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",day:"2-digit",month:"short"}).format(d):hm}},
- localization:{timeFormatter:t=>qatarDateTime(t)+" Qatar"},
+  tickMarkFormatter:qatarTickFormatter},
+ localization:{timeFormatter:t=>isBlind()?"Blind test":qatarDateTime(t)+" Qatar"},
  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
 let candleSeries=chart.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
@@ -532,7 +681,7 @@ function applyPriceFormat(){const d=MARKETS[S.market].dec,mv=Math.pow(10,-d);
  candleSeries.applyOptions(pf);emaSeries.applyOptions(pf);vwapSeries.applyOptions(pf)}
 applyPriceFormat();
 applyChartSettings(false); // legend/watermark visibility from saved settings, before first data
-let volSeries=null,rsiSeries=null,macdSeries=null,macdSig=null,macdHist=null,priceLines=[];
+let volSeries=null,rsiSeries=null,macdSeries=null,macdSig=null,macdHist=null,priceLines=[],replayLines=[];
 function visibleCandles(){return S.replay.on?S.candles.slice(0,S.replay.idx+1):S.candles}
 function setSeriesData(){
  const c=visibleCandles();if(!c.length)return;
@@ -563,7 +712,7 @@ function setSeriesData(){
   macdSeries.setData(m.macd.map((v,i)=>({time:c[i].time,value:v})));
   macdSig.setData(m.signal.map((v,i)=>({time:c[i].time,value:v})));
   macdHist.setData(m.hist.map((v,i)=>({time:c[i].time,value:v,color:v>=0?"rgba(38,166,154,.6)":"rgba(239,83,80,.6)"})))}
- drawTradeLines();updateLegend(c[c.length-1]);drawOverlay();
+ drawTradeLines();if(typeof drawReplayLines==="function")drawReplayLines();updateLegend(c[c.length-1]);drawOverlay();
 }
 function updateForming(b){ // tick path: series.update ONLY, never setData/range reset
  mainUpdate(b);
@@ -578,27 +727,42 @@ function updateForming(b){ // tick path: series.update ONLY, never setData/range
 }
 function fmtSup(v,d){if(v==null||!isFinite(v))return"—";
  const s=fmt(v,d);return s.slice(0,-1)+"<sup>"+s.slice(-1)+"</sup>"}
-function updateLegend(b){const m=MARKETS[S.market];
- $("lgName").textContent=m.full;
- $("lgCoin").innerHTML=coinHtml(m);
- $("pillCoin").innerHTML=coinHtml(m);
- $("symPillText").textContent=m.label;
+function updateLegend(b){const m=MARKETS[S.market],blind=isBlind();
+ $("lgName").textContent=blindText(blind,m.full);
+ $("lgCoin").innerHTML=blind?'<span class="coin" style="background:#434651">?</span>':coinHtml(m);
+ $("pillCoin").innerHTML=blind?'<span class="coin" style="background:#434651">?</span>':coinHtml(m);
+ $("symPillText").textContent=blindText(blind,m.label);
  $("pillTf").textContent=TFS[S.tf];
  $("indCount").textContent=Object.values(S.ind).filter(Boolean).length;
  const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
  if(!b)return;
  const cd=$("countdown"),y=candleSeries.priceToCoordinate(b.close);
- if(y!=null&&CS.lastValue&&SP.countdown){cd.style.display="block";cd.style.top=(y+9)+"px"}
+ if(y!=null&&CS.lastValue&&SP.countdown&&!S.replay.on){cd.style.display="block";cd.style.top=(y+9)+"px"}
  else cd.style.display="none";
  if(typeof drawScaleLines==="function")drawScaleLines();
 }
 chart.subscribeCrosshairMove(p=>{if(p.time){const b=visibleCandles().find(x=>x.time===p.time);if(b)updateLegend(b)}
  else{const c=visibleCandles();if(c.length)updateLegend(c[c.length-1])}});
+let lastLogicalRange=null,lastChartSize={w:0,h:0};
 chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
+ lastLogicalRange={from:r.from,to:r.to};
  const n=visibleCandles().length;S.following=r.to>=n-2;
  $("gotoRT").style.display=S.following?"none":"block";drawOverlay()});
 $("gotoRT").onclick=()=>{chart.timeScale().scrollToRealTime();S.following=true;$("gotoRT").style.display="none"};
-new ResizeObserver(()=>{const w=$("chartwrap");if(w.clientWidth>0&&w.clientHeight>0){chart.resize(w.clientWidth,w.clientHeight);sizeOverlay()}}).observe($("chartwrap"));
+function resizeChartPreservingView(){
+ const w=$("chartwrap");if(!(w.clientWidth>0&&w.clientHeight>0))return;
+ const dw=Math.abs(w.clientWidth-lastChartSize.w),dh=Math.abs(w.clientHeight-lastChartSize.h);
+ if(!dw&&!dh)return;
+ const range=lastLogicalRange,following=S.following;
+ chart.resize(w.clientWidth,w.clientHeight);
+ lastChartSize={w:w.clientWidth,h:w.clientHeight};
+ if(dw>40||dh>40){ // rotate / breakpoint change: keep the same bars on screen
+  if(following)chart.timeScale().scrollToRealTime();
+  else if(range)try{chart.timeScale().setVisibleLogicalRange(range)}catch(e){}}
+ sizeOverlay()}
+new ResizeObserver(resizeChartPreservingView).observe($("chartwrap"));
+addEventListener("orientationchange",()=>setTimeout(resizeChartPreservingView,120));
+addEventListener("resize",resizeChartPreservingView);
 
 /* ============ drawings overlay ============ */
 const ICO={
@@ -705,10 +869,11 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
  const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
 }
 function overlayPoint(e){const r=$("overlay").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
- const time=chart.timeScale().coordinateToTime(x);let price=candleSeries.coordinateToPrice(y);
+ let time=chart.timeScale().coordinateToTime(x);let price=candleSeries.coordinateToPrice(y);
  if(time==null||price==null)return null;
- if(S.magnet&&S.candles.length){let best=null,bd=1e18;
-  for(const c of S.candles){const dt=Math.abs(c.time-time);if(dt<bd){bd=dt;best=c}}
+ if(S.replay.on&&S.candles[S.replay.idx])time=Math.min(time,S.candles[S.replay.idx].time);
+ if(S.magnet&&visibleCandles().length){let best=null,bd=1e18;
+  for(const c of visibleCandles()){const dt=Math.abs(c.time-time);if(dt<bd){bd=dt;best=c}}
   if(best)price=[best.open,best.high,best.low,best.close]
    .reduce((a,v)=>Math.abs(v-price)<Math.abs(a-price)?v:a,best.close)}
  return{time,price}}
@@ -747,13 +912,15 @@ function drawTradeLines(){priceLines.forEach(l=>candleSeries.removePriceLine(l))
 /* ============ feed status ============ */
 function setBadge(){const dot=$("feedDot"),st=$("feedState"),feed=S.feed==="oanda"?"OANDA":"Deriv";
  if(!dot)return;
+ if(S.replay.on){dot.className="";st.style.display="inline";st.textContent=isBlind()?"BLIND TEST":"REPLAY";
+  dot.title=isBlind()?"Blind backtest — symbol and dates hidden":"Bar replay — future candles hidden";return}
  if(S.feedState==="live"){dot.className="live";st.style.display="none";
   dot.title="LIVE · "+feed+(S.lastTick?" · "+Math.max(0,Math.round(Date.now()/1000-S.lastTick))+"s":"")}
  else if(S.feedState==="connecting"){dot.className="";st.style.display="none";dot.title="Connecting to "+feed}
  else{dot.className="";st.style.display="inline";st.textContent="FALLBACK";dot.title="FALLBACK · disconnected"}}
 function showStatus(html){const s=$("status");if(!html){s.style.display="none";return}
  s.innerHTML=html;s.style.display="block"}
-function onTick(price,vol){S.lastTick=Date.now()/1000;S.feedState="live";setBadge();showStatus(null);checkAlerts(S.market,price);
+function onTick(price,vol){if(S.replay.on)return;S.lastTick=Date.now()/1000;S.feedState="live";setBadge();showStatus(null);checkAlerts(S.market,price);
  if(S.replay.on)return;
  const now=Math.floor(Date.now()/1000),bucket=now-(now%S.tf);let c=S.candles,last=c[c.length-1];
  if(!last||bucket>last.time){last={time:bucket,open:price,high:price,low:price,close:price,volume:vol||0};
@@ -763,7 +930,7 @@ function onTick(price,vol){S.lastTick=Date.now()/1000;S.feedState="live";setBadg
  updateForming(last)}
 function setCandles(list,source){S.candles=list.filter(b=>b&&isFinite(b.close))
  .sort((a,b)=>a.time-b.time).filter((b,i,a)=>i===0||b.time!==a[i-1].time);
- S.sourceLabel=source;S.replay.on=false;$("replaybar").style.display="none";
+ S.sourceLabel=source;S.replay.on=false;S.replay.blind=false;document.body.classList.remove("blind-replay");$("replaybar").style.display="none";
  setSeriesData();chart.timeScale().scrollToRealTime();S.following=true;
  if(S.candles.length)updateLegend(S.candles[S.candles.length-1])}
 
@@ -973,7 +1140,7 @@ function openBrokers(){const a=S.derivAcct,oa=oandaCfg();
   <div id="brokerList">
   <button class="brokercard" data-bname="paper trading replay" onclick="openPaper()">
    <span class="bico" style="background:#131722">◈</span>
-   <span><div class="bn">Paper Trading</div><div class="bs">Bar replay paper account · $${fmt(S.replay.balance)} · 1% risk</div></span></button>
+   <span><div class="bn">Paper Trading</div><div class="bs">Manual backtest · $${fmt(S.replay.balance)} · blind mode available</div></span></button>
   <button class="brokercard" data-bname="deriv" onclick="openConnectDeriv()">
    <span class="bico" style="background:#ff444f">d</span>
    <span><div class="bn">Deriv</div><div class="bs">${a?`Connected · ${a.loginid} · ${fmt(a.balance)} ${a.currency}${a.isVirtual?" · DEMO":" · 🔴 LIVE"}`:"Connect with API token (Read + Trade)"}</div></span></button>
@@ -987,10 +1154,10 @@ function filterBrokers(q){q=q.trim().toLowerCase();
  document.querySelectorAll("#brokerList .brokercard").forEach(c=>
   c.style.display=!q||c.dataset.bname.includes(q)?"flex":"none")}
 function openPaper(){openSheet(sheetHead("Paper Trading")+
- `<div class="note">Paper account runs inside Bar Replay: $100 start, 1% risk per trade, entries at the replay candle close with ATR stop / 3R target. Nothing here places real orders.</div>
+ `<div class="note">Manual backtest inside Bar Replay: pick a date, random blind bar, or last 500 bars. Blind mode hides symbol + dates to kill hindsight bias. Nothing here places real orders.</div>
   <div class="grid"><div class="stat"><b>$${fmt(S.replay.balance)}</b><span>Paper balance</span></div>
   <div class="stat"><b>${S.replay.trades.length}</b><span>Closed replay trades</span></div></div>
-  <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="closeSheets();showView('chart');startReplay()">Start bar replay</button>`);
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="closeSheets();showView('chart');startReplay()">Set up bar replay</button>`);
  $("sidepanel").dataset.kind="paper"}
 function openChartType(){openSheet(sheetHead("Chart type")+
  `<div class="cardgrid2">`+
@@ -1025,8 +1192,9 @@ function openRange(){openSheet(sheetHead("Date Range")+
   `<button class="actrow" onclick="applyRange(${d})"><span>${t}</span><span>›</span></button>`).join(""));
  $("sidepanel").dataset.kind="range"}
 function applyRange(d){closeSheets();showView("chart");
- if(!d||!S.candles.length){chart.timeScale().fitContent();return}
- const last=S.candles[S.candles.length-1].time;
+ if(!S.candles.length){chart.timeScale().fitContent();return}
+ if(!d){chart.timeScale().fitContent();return}
+ const last=(S.replay.on?S.candles[S.replay.idx]:S.candles[S.candles.length-1]).time;
  chart.timeScale().setVisibleRange({from:last-d*86400,to:last+S.tf*8})}
 function openTrade(dir){S.tradeDir=dir;openConnectDeriv()}
 function openObjectTree(){const list=S.drawings[S.market]||[];
@@ -1320,83 +1488,359 @@ function renderTester(res){const t=$("tester");
   <label style="margin:0">Cost R<input type="number" id="btCost" value="0.05" step="0.01" style="width:60px"></label>
   <label class="chk" style="border:none;padding:0"><input type="checkbox" id="btSession" checked> London/NY</label>
   <button class="primary" onclick="doBacktest()">Run backtest</button></div>
- <div class="note">Market ${MARKETS[S.market].name} · ${TFS[S.tf]} · Feed ${S.sourceLabel} · `+
- (S.candles.length?`${S.candles.length} bars, ${qatarDateTime(S.candles[0].time)} → ${qatarDateTime(S.candles[S.candles.length-1].time)} Qatar`
+ <div class="note">${isBlind()?"Blind test":`Market ${MARKETS[S.market].name} · ${TFS[S.tf]} · Feed ${S.sourceLabel}`} · `+
+ (visibleCandles().length?isBlind()?`${visibleCandles().length} bars up to the replay point`
+  :`${visibleCandles().length} bars, ${qatarDateTime(visibleCandles()[0].time)} → ${qatarDateTime(visibleCandles()[visibleCandles().length-1].time)} Qatar`
   :"no candles loaded yet — wait for feed")+
  ` · No lookahead · SL first if SL+TP hit same candle · Past results are not a promise.</div>
  <div id="btOut">${res||""}</div>`}
-function doBacktest(){if(S.candles.length<80){$("btOut").innerHTML=
-  `<div class="err">Not enough candles loaded (${S.candles.length}). Wait for the feed / connect OANDA for deeper history.</div>`;return}
+function doBacktest(){const vc=visibleCandles();
+ if(vc.length<80){$("btOut").innerHTML=
+  `<div class="err">Not enough candles loaded (${vc.length}). Wait for the feed / connect OANDA for deeper history.</div>`;return}
  const strat=$("btStrat").value;
  const o={capital:+$("btCap").value||100,riskPct:+$("btRisk").value||1,
   tpR:+$("btTpR").value||3,costR:+$("btCost").value||0,session:$("btSession").checked};
- const r=runBacktest(S.candles,strat,o);lastBacktest=r;
+ const r=runBacktest(vc,strat,o);lastBacktest=r;
  candleSeries.setMarkers(r.trades.flatMap(t=>[
   {time:t.entryTime,position:t.dir>0?"belowBar":"aboveBar",color:t.dir>0?"#26a69a":"#ef5350",
    shape:t.dir>0?"arrowUp":"arrowDown",text:(t.dir>0?"L ":"S ")+t.r.toFixed(1)+"R"},
   {time:t.exitTime,position:t.dir>0?"aboveBar":"belowBar",color:"#787b86",shape:"circle",text:""}])
   .sort((a,b)=>a.time-b.time));
- const stat=(v,l,c)=>`<div class="stat"><b style="color:${c||"inherit"}">${v}</b><span>${l}</span></div>`;
- $("btOut").innerHTML=`<div class="grid">
-  ${stat((r.net>=0?"+$":"-$")+fmt(Math.abs(r.net)),"Net profit ("+r.netPct.toFixed(1)+"%)",r.net>=0?"#26a69a":"#ef5350")}
-  ${stat(r.trades.length,"Total trades")}${stat(r.winPct.toFixed(1)+"%","Win rate")}
-  ${stat(r.pf===Infinity?"∞":r.pf.toFixed(2),"Profit factor")}
-  ${stat(r.maxDD.toFixed(1)+"%","Max drawdown")}${stat(r.avgR.toFixed(2)+"R","Average R")}
-  ${stat((r.totalR>=0?"+":"")+r.totalR.toFixed(1)+"R","Total R")}</div>
-  <canvas id="eqCurve" width="900" height="110" style="width:100%;height:110px;background:var(--bg);border:1px solid var(--border)"></canvas>
-  <div style="max-height:180px;overflow:auto"><table><tr><th>Entry (Qatar)</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP</th><th>Exit</th><th>R</th><th>$</th></tr>
-  ${r.trades.map((t,i)=>`<tr class="clickable" onclick="jumpToTrade(${i})">
-   <td>${qatarDateTime(t.entryTime)}</td><td>${t.dir>0?"LONG":"SHORT"}</td>
-   <td>${fmt(t.entry)}</td><td>${fmt(t.sl)}</td><td>${fmt(t.tp)}</td><td>${fmt(t.exit)}</td>
-   <td style="color:${t.r>0?"#26a69a":"#ef5350"}">${t.r.toFixed(2)}</td><td>${fmt(t.pnl)}</td></tr>`).join("")}
-  </table></div>`;
- const cv=$("eqCurve"),ctx=cv.getContext("2d"),eq=r.equity;
- const mn=Math.min(...eq),mx=Math.max(...eq),rg=(mx-mn)||1;
- ctx.strokeStyle="#2962ff";ctx.lineWidth=2;ctx.beginPath();
- eq.forEach((v,i)=>{const x=i/(eq.length-1||1)*880+10,y=100-(v-mn)/rg*90;
-  i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+ $("btOut").innerHTML=analyticsHtml(r,r.trades,isBlind(),"exportTesterCsv()");
+ requestAnimationFrame(()=>drawEquityCurve(r.equity))}
 function jumpToTrade(i){const t=lastBacktest.trades[i];if(!t)return;
  chart.timeScale().setVisibleRange({from:t.entryTime-20*S.tf,to:t.exitTime+10*S.tf});
  S.following=false;$("gotoRT").style.display="block"}
 
-/* ============ Bar Replay ============ */
-function startReplay(){if(S.candles.length<60){showStatus("<b>Replay needs candles</b><div class='note'>Wait for the feed to load history first.</div>");return}
- S.replay={on:true,idx:Math.max(50,S.candles.length-100),playing:false,speed:1,timer:null,
-  paper:null,balance:100,trades:[]};
- $("replaybar").style.display="flex";renderReplayBar();setSeriesData();
- chart.timeScale().scrollToRealTime()}
-function renderReplayBar(){const r=S.replay,c=S.candles[r.idx];
- $("replaybar").innerHTML=`<b>Replay</b><span>${c?qatarDateTime(c.time)+" Qatar":""}</span>
- <button onclick="replayStep(-1)">⏮</button>
- <button onclick="replayPlay()">${r.playing?"⏸ Pause":"▶ Play"}</button>
- <button onclick="replayStep(1)">⏭ Step</button>
- <select onchange="S.replay.speed=+this.value">${[0.5,1,2,5,10].map(s=>
-  `<option ${s===r.speed?"selected":""}>${s}</option>`).join("")}</select><span>x</span>
- <span>Paper $${fmt(r.balance)}${r.paper?` · ${r.paper.dir>0?"LONG":"SHORT"} @ ${fmt(r.paper.entry)}`:""}</span>
- <button class="buy" onclick="replayTrade(1)">Buy</button>
- <button class="sell" onclick="replayTrade(-1)">Sell</button>
- ${r.paper?`<button onclick="replayClose()">Close trade</button>`:""}
- <span class="spacer"></span><button onclick="exitReplay()">Jump to real-time ✕</button>`}
-function replayStep(n){const r=S.replay;
- r.idx=Math.min(S.candles.length-1,Math.max(10,r.idx+n));
- setSeriesData();chart.timeScale().scrollToRealTime();renderReplayBar()}
-function replayPlay(){const r=S.replay;r.playing=!r.playing;
- clearInterval(r.timer);
- if(r.playing)r.timer=setInterval(()=>{if(r.idx>=S.candles.length-1){replayPlay();return}
-  replayStep(1)},1000/r.speed);
- renderReplayBar()}
-function replayTrade(dir){const r=S.replay,c=S.candles[r.idx];if(r.paper||!c)return;
- const atr=atrArr(S.candles.slice(0,r.idx+1)).pop()||c.close*0.001;
- r.paper={dir,entry:c.close,sl:c.close-dir*1.5*atr,tp:c.close+dir*3*atr,risk:r.balance*0.01};
- renderReplayBar()}
-function replayClose(){const r=S.replay,c=S.candles[r.idx];if(!r.paper||!c)return;
- const dist=Math.abs(r.paper.entry-r.paper.sl);
- const rr=(r.paper.dir>0?c.close-r.paper.entry:r.paper.entry-c.close)/dist;
- r.balance+=r.paper.risk*rr;r.trades.push({...r.paper,exit:c.close,r:rr});
- r.paper=null;renderReplayBar()}
-function exitReplay(){clearInterval(S.replay.timer);S.replay.on=false;
- $("replaybar").style.display="none";setSeriesData();chart.timeScale().scrollToRealTime()}
+/* ============ Bar Replay — manual backtest workflow ============ */
+let replaySetupMode="last500",pendingReplaySetup=null,replayDragLine=null;
+function analyticsHtml(a,trades,blind,csvFn){
+ const dec=MARKETS[S.market].dec;
+ const stat=(v,l,c)=>`<div class="stat"><b style="color:${c||"inherit"}">${v}</b><span>${l}</span></div>`;
+ const money=v=>(v>=0?"+$":"-$")+fmt(Math.abs(v));
+ return `<div class="grid">
+  ${stat(money(a.net),"Net profit ("+a.netPct.toFixed(1)+"%)",a.net>=0?"#089981":"#f23645")}
+  ${stat(trades.length,"Total trades")}${stat(a.winPct.toFixed(1)+"%","Win rate")}
+  ${stat(a.pf===Infinity?"∞":a.pf.toFixed(2),"Profit factor")}
+  ${stat(a.maxDD.toFixed(1)+"%","Max drawdown")}
+  ${stat(a.avgR.toFixed(2)+"R","Average R")}
+  ${stat(money(a.expectancy),"Expectancy / trade",a.expectancy>=0?"#089981":"#f23645")}
+  ${stat(a.expectancyR.toFixed(2)+"R","Expectancy (R)")}
+  ${stat((a.bestR>=0?"+":"")+a.bestR.toFixed(2)+"R","Best trade","#089981")}
+  ${stat(a.worstR.toFixed(2)+"R","Worst trade","#f23645")}
+  ${stat((a.totalR>=0?"+":"")+a.totalR.toFixed(1)+"R","Total R")}</div>
+  <canvas id="eqCurve" width="900" height="120" style="width:100%;height:120px;background:var(--bg);border:1px solid var(--border);border-radius:10px"></canvas>
+  <div class="row" style="margin:8px 0"><button onclick="${csvFn}">⬇ Export CSV</button></div>
+  <div style="max-height:220px;overflow:auto"><table><tr><th>${blind?"Bar":"Entry (Qatar)"}</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP</th><th>Exit</th><th>R</th><th>$</th><th>Result</th></tr>
+  ${trades.map((t,i)=>`<tr${csvFn==="exportTesterCsv()"?' class="clickable" onclick="jumpToTrade('+i+')"':""}>
+   <td>${blind?"#"+(t.entryIdx!=null?t.entryIdx:"—"):qatarDateTime(t.entryTime)}</td><td>${t.dir>0?"LONG":"SHORT"}</td>
+   <td>${fmt(t.entry,dec)}</td><td>${fmt(t.sl,dec)}</td><td>${fmt(t.tp,dec)}</td><td>${fmt(t.exit,dec)}</td>
+   <td style="color:${t.r>0?"#089981":"#f23645"}">${t.r.toFixed(2)}</td><td>${fmt(t.pnl)}</td>
+   <td>${t.pnl>0?"WIN":t.pnl<0?"LOSS":"BE"}${t.reason?" · "+t.reason:""}</td></tr>`).join("")}
+  </table></div>${trades.length?"":'<div class="note">No closed trades yet — place a trade in replay, then step forward.</div>'}`}
+function drawEquityCurve(equity){
+ const cv=$("eqCurve");if(!cv||!equity.length)return;
+ const ctx=cv.getContext("2d"),mn=Math.min(...equity),mx=Math.max(...equity),rg=(mx-mn)||1;
+ ctx.clearRect(0,0,cv.width,cv.height);
+ ctx.strokeStyle="#e0e3eb";ctx.lineWidth=1;ctx.beginPath();
+ const y0=105-(equity[0]-mn)/rg*95;ctx.moveTo(10,y0);ctx.lineTo(890,y0);ctx.stroke();
+ ctx.strokeStyle=equity[equity.length-1]>=equity[0]?"#089981":"#f23645";ctx.lineWidth=2.5;ctx.beginPath();
+ equity.forEach((v,i)=>{const x=i/(equity.length-1||1)*870+15,y=105-(v-mn)/rg*95;
+  i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+function downloadCsv(name,text){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("CSV exported")}
+function exportReplayCsv(){downloadCsv("replay-journal.csv",tradesToCsv(S.replay.trades,S.replay.blind))}
+function exportTesterCsv(){if(lastBacktest)downloadCsv("strategy-tester.csv",tradesToCsv(lastBacktest.trades,isBlind()))}
 
+/* ---- setup sheet ---- */
+function qatarInputValue(epoch){
+ const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Qatar",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(epoch*1000));
+ const g=t=>p.find(x=>x.type===t).value;
+ return `${g("year")}-${g("month")}-${g("day")}T${g("hour")==="24"?"00":g("hour")}:${g("minute")}`}
+function qatarInputEpoch(v){
+ const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v||"");if(!m)return null;
+ return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])/1000-3*3600}
+function startReplay(){openReplaySetup()}
+function openReplaySetup(){
+ if(S.candles.length<60){showStatus("<b>Replay needs candles</b><div class='note'>Wait for the feed to load history first.</div>");return}
+ const def=S.candles[Math.max(50,S.candles.length-100)];
+ openSheet(sheetHead("Bar replay — backtest setup")+
+ `<div class="replaysetup">
+  <div class="note"><b>The flaw that ruins backtests:</b> knowing what happened next. Blind mode hides the symbol and every date, and a random start stops you picking a setup you already recognise.</div>
+  <div class="alertfield"><label>Symbol</label><select id="rpSymbol">
+   ${Object.keys(MARKETS).map(k=>`<option value="${k}" ${k===S.market?"selected":""}>${MARKETS[k].label} — ${MARKETS[k].full}</option>`).join("")}</select></div>
+  <div class="alertfield"><label>Timeframe</label><select id="rpTf">
+   ${Object.keys(TFS).map(tf=>`<option value="${tf}" ${+tf===S.tf?"selected":""}>${TFS[tf]}</option>`).join("")}</select></div>
+  <div class="alertfield"><label>Start from</label><div class="seg">
+   ${[["date","Pick date"],["random","🎲 Random bar (blind)"],["last500","Last 500 bars"]]
+    .map(([m,l])=>`<button id="rpMode_${m}" class="${replaySetupMode===m?"active":""}" onclick="setReplayMode('${m}')">${l}</button>`).join("")}
+  </div></div>
+  <div class="alertfield" id="rpDateWrap" style="display:${replaySetupMode==="date"?"block":"none"}">
+   <label>Start date &amp; time (Qatar)</label>
+   <input type="datetime-local" id="rpDate" value="${qatarInputValue(def.time)}"></div>
+  <label class="chk"><input type="checkbox" id="rpBlind" ${replaySetupMode==="random"?"checked":""}>
+   Blind mode — hide symbol name, watermark name and all dates</label>
+  <div class="alertfield"><label>Starting balance ($)</label>
+   <input type="number" id="rpBalance" value="100" min="1" step="any"></div>
+  <div class="alertfield"><label>Risk per trade (%)</label>
+   <input type="number" id="rpRiskPct" value="1" min="0.05" step="0.05"></div>
+  <div class="alertfield"><label>Costs — spread + slippage (R per trade)</label>
+   <input type="number" id="rpCost" value="0.05" min="0" step="0.01"></div>
+  <div class="note">Future candles stay hidden. Indicators use only bars up to the replay point. If SL and TP are both hit in one candle, SL counts first. Alerts are paused during replay.</div>
+  <div class="err" id="rpErr"></div>
+  <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
+  <button class="black" onclick="submitReplaySetup()">▶ Start replay</button></div></div>`);
+ $("sidepanel").dataset.kind="replaysetup"}
+function setReplayMode(m){replaySetupMode=m;
+ ["date","random","last500"].forEach(x=>{const el=$("rpMode_"+x);
+  if(el)el.classList.toggle("active",x===m)});
+ const dw=$("rpDateWrap");if(dw)dw.style.display=m==="date"?"block":"none";
+ if(m==="random")$("rpBlind").checked=true}
+function submitReplaySetup(){
+ const opts={mode:replaySetupMode,blind:$("rpBlind").checked||replaySetupMode==="random",
+  balance0:Math.max(1,+$("rpBalance").value||100),
+  riskPct:Math.min(25,Math.max(0.05,+$("rpRiskPct").value||1)),
+  costR:Math.max(0,+$("rpCost").value||0),
+  dateEpoch:qatarInputEpoch($("rpDate")?$("rpDate").value:"")};
+ const sym=$("rpSymbol").value,tf=+$("rpTf").value;
+ closeSheets();showView("chart");
+ if(sym===S.market&&tf===S.tf){beginReplay(opts);return}
+ pendingReplaySetup={opts,sym,tf,deadline:Date.now()+20000};
+ if(sym!==S.market)switchMarket(sym);
+ if(tf!==S.tf)setTf(tf);
+ toast("Loading history for replay…");
+ const poll=setInterval(()=>{
+  if(!pendingReplaySetup){clearInterval(poll);return}
+  if(S.market===sym&&S.tf===tf&&S.candles.length>=60){
+   const o=pendingReplaySetup.opts;pendingReplaySetup=null;clearInterval(poll);beginReplay(o)}
+  else if(Date.now()>pendingReplaySetup.deadline){
+   pendingReplaySetup=null;clearInterval(poll);
+   toast("History did not load — open Bar replay and try again")}},400)}
+function beginReplay(opts){
+ const n=S.candles.length;if(n<60){toast("Replay needs at least 60 candles loaded");return}
+ let idx;
+ if(opts.mode==="random")idx=blindStartIndex(n);
+ else if(opts.mode==="date"&&opts.dateEpoch){
+  idx=S.candles.findIndex(c=>c.time>opts.dateEpoch)-1;
+  if(idx<0)idx=opts.dateEpoch<S.candles[0].time?50:n-100}
+ else idx=Math.max(50,n-500);
+ idx=Math.min(n-2,Math.max(10,idx));
+ clearInterval(S.replay.timer);
+ S.replay={on:true,idx,startIdx:idx,endIdx:n-1,playing:false,speed:1,timer:null,paper:null,
+  balance:opts.balance0,balance0:opts.balance0,riskPct:opts.riskPct,costR:opts.costR,
+  blind:!!opts.blind,mode:opts.mode,trades:[]};
+ applyBlindMode();candleSeries.setMarkers([]);
+ $("replaybar").style.display="flex";
+ setSeriesData();chart.timeScale().scrollToRealTime();S.following=true;
+ renderReplayBar();updateLegend(S.candles[idx]);
+ toast(opts.blind?"Blind test started — symbol and dates hidden":"Bar replay started — future candles hidden")}
+function applyBlindMode(){
+ const blind=isBlind();
+ document.body.classList.toggle("blind-replay",blind);
+ document.title=blind?"Blind test — Trading Chart":"Trading Chart — Watchlist";
+ chart.applyOptions({timeScale:{tickMarkFormatter:blind?blindTickFormatter:qatarTickFormatter},
+  localization:{timeFormatter:t=>blind?"Blind test":qatarDateTime(t)+" Qatar"}});
+ updateWatermark();setBadge();drawOverlay()}
+
+/* ---- controls + trade panel ---- */
+function replayOpenPnl(){
+ const r=S.replay,c=S.candles[r.idx];if(!r.paper||!c)return null;
+ return replayTradeMath(r.paper.dir,r.paper.entry,c.close,r.paper.sl,r.paper.riskAmt,r.costR,r.paper.remain)}
+function renderReplayBar(){
+ const r=S.replay,c=S.candles[r.idx];if(!c)return;
+ const dec=MARKETS[S.market].dec,total=r.endIdx-r.startIdx+1,pos=r.idx-r.startIdx+1;
+ const pnl=replayOpenPnl(),equity=r.balance+(pnl?pnl.pnl:0);
+ const riskDefault=r.balance*r.riskPct/100;
+ const atr=atrArr(visibleCandles()).pop()||c.close*0.001;
+ let tradeHtml="";
+ if(r.paper){const p=r.paper;
+  tradeHtml=`<div class="rprow"><span class="rpstat" style="color:${p.dir>0?"#089981":"#f23645"}">${p.dir>0?"LONG":"SHORT"} ${fmt(p.qty*p.remain,4)} @ ${fmt(p.entry,dec)}</span>
+   <span class="rpstat" style="color:${pnl&&pnl.pnl>=0?"#089981":"#f23645"}">Open PnL ${pnl?(pnl.pnl>=0?"+$":"-$")+fmt(Math.abs(pnl.pnl))+" ("+pnl.r.toFixed(2)+"R)":"—"}</span>
+   <label style="margin:0">SL <input type="number" step="any" id="rpSL2" value="${fmt(p.sl,dec).replace(/,/g,"")}" onchange="updateReplaySLTP()"></label>
+   <label style="margin:0">TP <input type="number" step="any" id="rpTP2" value="${fmt(p.tp,dec).replace(/,/g,"")}" onchange="updateReplaySLTP()"></label>
+   <button onclick="replayClose(1)">Close</button>
+   ${p.remain>0.5?'<button onclick="replayClose(0.5)">Close 50%</button>':""}
+   <span class="note" style="margin:0">Drag SL/TP lines on chart</span></div>`}
+ else tradeHtml=`<div class="rprow">
+   <button class="sell" onclick="replayTrade(-1)">Sell</button>
+   <button class="buy" onclick="replayTrade(1)">Buy</button>
+   <label style="margin:0">Risk $ <input type="number" step="any" id="rpRiskAmt" value="${fmt(riskDefault).replace(/,/g,"")}" oninput="updateReplayPreview()"></label>
+   <label style="margin:0">SL <input type="number" step="any" id="rpSL" placeholder="${fmt(c.close-1.5*atr,dec)}" oninput="updateReplayPreview()"></label>
+   <label style="margin:0">TP <input type="number" step="any" id="rpTP" placeholder="3R" oninput="updateReplayPreview()"></label>
+   <span class="rpstat" id="rpQtyPreview"></span></div>`;
+ $("replaybar").innerHTML=
+ `<div class="rprow"><b>${r.blind?"🕶 Blind test":"⏪ Replay"}</b>
+  <span class="rpstat">Bar ${pos} of ${total}</span>
+  ${r.blind?"":`<span>${qatarDateTime(c.time)} Qatar</span>`}
+  <progress value="${pos}" max="${total}"></progress>
+  <span class="rpstat">Balance $${fmt(r.balance)} · Equity $${fmt(equity)}</span>
+  <span>${r.trades.length} closed</span></div>
+ <div class="rprow">
+  <button class="iconbtn" onclick="replayPlay()" aria-label="${r.playing?"Pause":"Play"}">${r.playing?"⏸":"▶"}</button>
+  <button onclick="replayStep(1)">Step 1 ▸</button>
+  <button onclick="replayStep(10)">Step 10 ▸▸</button>
+  <select onchange="replaySetSpeed(this.value)" aria-label="Replay speed">${[0.5,1,2,5,10].map(s=>
+   `<option value="${s}" ${s===r.speed?"selected":""}>${s}x</option>`).join("")}</select>
+  ${r.blind?"":'<button onclick="openReplayJump()">Jump to date</button>'}
+  <button onclick="openReplayResults()">📊 Results</button>
+  <span class="spacer" style="flex:1"></span>
+  <button onclick="exitReplay()">Exit ✕</button></div>
+ ${tradeHtml}`;
+ if(!r.paper)updateReplayPreview()}
+function updateReplayPreview(){
+ const el=$("rpQtyPreview");if(!el)return;
+ const r=S.replay,c=S.candles[r.idx];if(!c)return;
+ const riskAmt=+$("rpRiskAmt").value||0,sl=+$("rpSL").value;
+ const atr=atrArr(visibleCandles()).pop()||c.close*0.001;
+ const dist=sl?Math.abs(c.close-sl):1.5*atr;
+ el.textContent=riskAmt&&dist?`Qty ${fmt(riskAmt/dist,4)} · ${r.riskPct}% risk · cost ${r.costR}R`:""}
+function openReplayJump(){
+ const c=S.candles[S.replay.idx];
+ openSheet(sheetHead("Jump to date")+
+ `<div class="alertfield"><label>Date &amp; time (Qatar) — forward only</label>
+  <input type="datetime-local" id="rpJumpDate" value="${qatarInputValue(c.time)}"></div>
+  <div class="note">Jumping backwards is disabled during a session — that is hindsight. Reset the session to start again.</div>
+  <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
+  <button class="black" onclick="submitReplayJump()">Jump</button></div>`);
+ $("sidepanel").dataset.kind="replayjump"}
+function submitReplayJump(){
+ const epoch=qatarInputEpoch($("rpJumpDate").value),r=S.replay;
+ if(!epoch){toast("Pick a date first");return}
+ let target=S.candles.findIndex(c=>c.time>epoch)-1;
+ if(target<0)target=r.endIdx;
+ target=Math.min(r.endIdx,target);
+ if(target<=r.idx){toast("Forward only — that date is behind the replay point");return}
+ closeSheets();replayAdvanceTo(target)}
+function replaySetSpeed(v){
+ const r=S.replay;r.speed=+v||1;
+ if(r.playing){clearInterval(r.timer);r.timer=setInterval(replayTick,1000/r.speed)}}
+function replayTick(){
+ const r=S.replay;
+ if(r.idx>=r.endIdx){replayPause();toast("Replay finished — open Results");return}
+ replayStep(1)}
+function replayPause(){const r=S.replay;r.playing=false;clearInterval(r.timer);renderReplayBar()}
+function replayPlay(){
+ const r=S.replay;
+ if(r.playing){replayPause();return}
+ if(r.idx>=r.endIdx){toast("Replay finished — open Results or Reset session");return}
+ r.playing=true;clearInterval(r.timer);
+ r.timer=setInterval(replayTick,1000/r.speed);renderReplayBar()}
+function replayStep(n){replayAdvanceTo(Math.min(S.replay.endIdx,S.replay.idx+n))}
+function replayAdvanceTo(target){
+ const r=S.replay;
+ while(r.idx<target){r.idx++;checkReplaySLTP(S.candles[r.idx])}
+ setSeriesData();chart.timeScale().scrollToRealTime();S.following=true;
+ renderReplayBar();
+ if(r.idx>=r.endIdx&&r.playing)replayPause()}
+function checkReplaySLTP(c){
+ const r=S.replay,p=r.paper;if(!p||!c)return;
+ if(p.dir>0){if(c.low<=p.sl)closeReplayTrade(1,p.sl,"SL");
+  else if(c.high>=p.tp)closeReplayTrade(1,p.tp,"TP")}
+ else{if(c.high>=p.sl)closeReplayTrade(1,p.sl,"SL");
+  else if(c.low<=p.tp)closeReplayTrade(1,p.tp,"TP")}}
+function replayTrade(dir){
+ const r=S.replay,c=S.candles[r.idx];if(r.paper||!c)return;
+ const atr=atrArr(visibleCandles()).pop()||c.close*0.001;
+ const riskAmt=+$("rpRiskAmt").value||r.balance*r.riskPct/100;
+ let sl=+$("rpSL").value||c.close-dir*1.5*atr;
+ let tp=+$("rpTP").value||c.close+dir*3*Math.abs(c.close-sl);
+ if(dir>0&&(sl>=c.close||tp<=c.close)){toast("Long needs SL below entry and TP above entry");return}
+ if(dir<0&&(sl<=c.close||tp>=c.close)){toast("Short needs SL above entry and TP below entry");return}
+ if(!(riskAmt>0)){toast("Risk $ must be above zero");return}
+ r.paper={dir,entry:c.close,entryTime:c.time,entryIdx:r.idx,sl,tp,riskAmt,
+  qty:riskAmt/Math.abs(c.close-sl),remain:1};
+ haptic();drawReplayLines();renderReplayBar();
+ toast(`${dir>0?"LONG":"SHORT"} @ ${fmt(c.close,MARKETS[S.market].dec)} · risk $${fmt(riskAmt)}`)}
+function updateReplaySLTP(){
+ const r=S.replay,p=r.paper;if(!p)return;
+ const sl=+$("rpSL2").value,tp=+$("rpTP2").value,c=S.candles[r.idx];
+ if(!sl||!tp){toast("SL and TP must be prices");renderReplayBar();return}
+ if(p.dir>0&&(sl>=c.close||tp<=c.close)){toast("Long SL must stay below price, TP above");renderReplayBar();return}
+ if(p.dir<0&&(sl<=c.close||tp>=c.close)){toast("Short SL must stay above price, TP below");renderReplayBar();return}
+ p.sl=sl;p.tp=tp;drawReplayLines();renderReplayBar()}
+function closeReplayTrade(frac,exitPrice,reason){
+ const r=S.replay,p=r.paper,c=S.candles[r.idx];if(!p||!c)return null;
+ const f=Math.min(frac,p.remain);
+ const m=replayTradeMath(p.dir,p.entry,exitPrice,p.sl,p.riskAmt,r.costR,f);
+ if(!m)return null;
+ r.balance+=m.pnl;
+ const t={dir:p.dir,entryTime:p.entryTime,exitTime:c.time,entryIdx:p.entryIdx,exitIdx:r.idx,
+  entry:p.entry,sl:p.sl,tp:p.tp,exit:exitPrice,r:m.r,pnl:m.pnl,reason:reason||"Manual",frac:f};
+ r.trades.push(t);p.remain-=f;
+ if(p.remain<=0.0001)r.paper=null;
+ drawReplayLines();drawReplayMarkers();
+ return t}
+function replayClose(frac){
+ const r=S.replay,c=S.candles[r.idx];if(!r.paper||!c)return;
+ const t=closeReplayTrade(frac,c.close,frac<1?"Partial 50%":"Manual");
+ renderReplayBar();
+ if(t)toast(`Closed ${frac<1?"50% ":""}${t.r>=0?"+":""}${t.r.toFixed(2)}R · ${t.pnl>=0?"+$":"-$"}${fmt(Math.abs(t.pnl))}`)}
+function drawReplayLines(){
+ replayLines.forEach(l=>{try{candleSeries.removePriceLine(l)}catch(e){}});replayLines=[];
+ const p=S.replay.paper;if(!S.replay.on||!p)return;
+ const mk=(price,color,title)=>replayLines.push(candleSeries.createPriceLine(
+  {price,color,lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title}));
+ mk(p.entry,"#2962ff",p.dir>0?"LONG ENTRY":"SHORT ENTRY");
+ mk(p.sl,"#f23645","SL");mk(p.tp,"#089981","TP")}
+function drawReplayMarkers(){
+ if(!S.replay.on)return;
+ candleSeries.setMarkers(S.replay.trades.flatMap(t=>[
+  {time:t.entryTime,position:t.dir>0?"belowBar":"aboveBar",color:t.dir>0?"#089981":"#f23645",
+   shape:t.dir>0?"arrowUp":"arrowDown",text:(t.dir>0?"L ":"S ")+t.r.toFixed(1)+"R"},
+  {time:t.exitTime,position:t.dir>0?"aboveBar":"belowBar",color:"#787b86",shape:"circle",text:""}])
+  .filter(m=>m.time<=S.candles[S.replay.idx].time).sort((a,b)=>a.time-b.time))}
+/* draggable SL/TP lines */
+$("chartwrap").addEventListener("pointerdown",e=>{
+ const r=S.replay;if(!r.on||!r.paper||S.tool!=="cursor")return;
+ const rect=$("chartwrap").getBoundingClientRect(),y=e.clientY-rect.top;
+ for(const k of["sl","tp"]){
+  const yy=candleSeries.priceToCoordinate(r.paper[k]);
+  if(yy!=null&&Math.abs(y-yy)<16){
+   replayDragLine=k;chart.applyOptions({handleScroll:false,handleScale:false});
+   e.stopPropagation();e.preventDefault();return}}},true);
+$("chartwrap").addEventListener("pointermove",e=>{
+ if(!replayDragLine)return;
+ const rect=$("chartwrap").getBoundingClientRect();
+ const price=candleSeries.coordinateToPrice(e.clientY-rect.top);
+ if(price==null)return;
+ S.replay.paper[replayDragLine]=price;drawReplayLines();
+ e.stopPropagation();e.preventDefault()},true);
+$("chartwrap").addEventListener("pointerup",()=>{
+ if(!replayDragLine)return;replayDragLine=null;
+ chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+ updateReplaySLTP()},true);
+
+/* ---- results / journal ---- */
+function openReplayResults(){
+ const r=S.replay,a=tradeAnalytics(r.trades,r.balance0);
+ openSheet(sheetHead(r.blind?"Blind test results":"Replay results & journal")+
+ `<div class="note">${r.blind?"Blind test":MARKETS[S.market].label+" · "+TFS[S.tf]} · Start $${fmt(r.balance0)} · Risk ${r.riskPct}% · Costs ${r.costR}R/trade · SL first on same-candle hits · Past results are not a promise.</div>`+
+ analyticsHtml(a,r.trades,r.blind,"exportReplayCsv()")+
+ `<div class="sheetfoot" style="justify-content:space-between">
+  <button onclick="resetReplaySession()">↺ Reset session</button>
+  <button onclick="closeSheets();openReplaySetup()">New setup</button>
+  <button class="black" onclick="closeSheets()">Done</button></div>`);
+ $("sidepanel").dataset.kind="replayresults";
+ requestAnimationFrame(()=>drawEquityCurve(a.equity))}
+function resetReplaySession(){
+ const r=S.replay;
+ beginReplay({mode:r.mode,blind:r.blind,balance0:r.balance0,riskPct:r.riskPct,costR:r.costR,
+  dateEpoch:S.candles[r.startIdx]?S.candles[r.startIdx].time:null});
+ closeSheets();toast("Session reset to the same start bar")}
+function exitReplay(){
+ const r=S.replay;
+ const done=()=>{clearInterval(r.timer);r.on=false;r.playing=false;r.paper=null;
+  $("replaybar").style.display="none";replayLines=[];
+  candleSeries.setMarkers([]);applyBlindMode();
+  setSeriesData();chart.timeScale().scrollToRealTime();S.following=true;
+  updateLegend(S.candles[S.candles.length-1]);toast("Replay exited — live chart restored")};
+ if(r.paper){confirmModal(`<h3>Exit replay?</h3><div>An open ${r.paper.dir>0?"LONG":"SHORT"} position will be closed at the replay close and journaled first.</div>`,
+  ()=>{closeReplayTrade(1,S.candles[r.idx].close,"Exit replay");done()});return}
+ done()}
 
 /* ============ interaction upgrade (video) ============ */
 let selIdx=-1,guidePt=null,dragState=null,hideDrawings=false;
@@ -1424,10 +1868,10 @@ function applyScalePrefs(){
  candleSeries.applyOptions({priceLineVisible:CS.priceLine&&SP.lines,lastValueVisible:CS.lastValue&&SP.labels});
  if(!SP.countdown)$("countdown").style.display="none";
  drawScaleLines();saveScalePrefs()}
-function prevDayClose(){const c=S.candles,today=qatarDay(Math.floor(Date.now()/1000));
+function prevDayClose(){const c=visibleCandles(),today=c.length?qatarDay(c[c.length-1].time):qatarDay(Math.floor(Date.now()/1000));
  for(let i=c.length-1;i>=0;i--)if(qatarDay(c[i].time)!==today)return c[i].close;
- return S.dayOpen[S.market]?S.dayOpen[S.market].open:null}
-function dayHighLow(){const c=S.candles,today=qatarDay(Math.floor(Date.now()/1000));
+ return !S.replay.on&&S.dayOpen[S.market]?S.dayOpen[S.market].open:null}
+function dayHighLow(){const c=visibleCandles(),today=c.length?qatarDay(c[c.length-1].time):qatarDay(Math.floor(Date.now()/1000));
  const todays=c.filter(b=>qatarDay(b.time)===today),src=todays.length?todays:c;
  if(!src.length)return null;
  return{high:Math.max(...src.map(b=>b.high)),low:Math.min(...src.map(b=>b.low))}}
@@ -1435,7 +1879,7 @@ function drawScaleLines(){
  const w=S.watch[S.market]||{},hl=dayHighLow();
  const want={prevClose:SP.prevClose?prevDayClose():null,
   high:SP.highLow&&hl?hl.high:null,low:SP.highLow&&hl?hl.low:null,
-  bid:SP.bidAsk&&w.bid!=null?w.bid:null,ask:SP.bidAsk&&w.ask!=null?w.ask:null};
+  bid:SP.bidAsk&&!S.replay.on&&w.bid!=null?w.bid:null,ask:SP.bidAsk&&!S.replay.on&&w.ask!=null?w.ask:null};
  const style={prevClose:{color:"#787b86",title:"Prev close"},high:{color:"#089981",title:"High"},
   low:{color:"#f23645",title:"Low"},bid:{color:"#f23645",title:"Bid"},ask:{color:"#2962ff",title:"Ask"}};
  for(const k in want){const price=want[k];
@@ -1499,14 +1943,15 @@ function applyScalesLines(){
  applyScalePrefs();closeSheets();toast("Scale settings applied")}
 
 /* ---- legend context menu / symbol details / create alert ---- */
-function lastPrice(){const w=S.watch[S.market];if(w&&w.price)return w.price;
+function lastPrice(){if(S.replay.on&&S.candles[S.replay.idx])return S.candles[S.replay.idx].close;
+ const w=S.watch[S.market];if(w&&w.price)return w.price;
  const c=S.candles;return c.length?c[c.length-1].close:null}
-function openLegendMenu(){const m=MARKETS[S.market],p=lastPrice(),ps=p!=null?fmt(p,m.dec):"—";
+function openLegendMenu(){const m=MARKETS[S.market],p=lastPrice(),ps=p!=null?fmt(p,m.dec):"—",blind=isBlind();
  openSheet(`<div class="grab"></div><div style="height:8px"></div>`+
-  ctxRow(CICO.alert,`Add alert on ${m.label} at ${ps}…`,`openCreateAlert(${p||0})`)+
-  ctxRow(CICO.order,`Add order on ${m.label} at ${ps}…`,"openBrokers()")+
-  ctxRow(CICO.indicator,`Add indicator/strategy on ${m.label}…`,"openIndicators()")+
-  ctxRow(CICO.info,`Symbol details…`,"openSymbolDetails()")+
+  (blind?"":ctxRow(CICO.alert,`Add alert on ${m.label} at ${ps}…`,`openCreateAlert(${p||0})`)+
+  ctxRow(CICO.order,`Add order on ${m.label} at ${ps}…`,"openBrokers()"))+
+  ctxRow(CICO.indicator,`Add indicator/strategy${blind?"":" on "+m.label}…`,"openIndicators()")+
+  (blind?"":ctxRow(CICO.info,`Symbol details…`,"openSymbolDetails()"))+
   ctxRow("",`Copy price ${ps}`,"copyPrice()")+
   ctxRow(CICO.eye,CS.legend?"Hide legend":"Show legend","toggleLegend()")+
   ctxRow(CICO.gear,`Settings…`,"openChartSettings()"));
@@ -1801,15 +2246,15 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
      const g=posGeom(d),entry=pts[0].price,sl=pts[1].price,tp=(pts[2]||pts[1]).price;
      if(g.yE!=null&&g.yS!=null&&g.yT!=null){
       const dir=d.type==="longpos"?1:-1,risk=Math.abs(entry-sl)||1e-9;
-      const qty=1/risk,last=lastPrice()||entry;
+      const qty=(S.replay.on?S.replay.balance*S.replay.riskPct/100:1)/risk,last=lastPrice()||entry;
       const pnl=dir*(last-entry)*qty,rr=Math.abs(tp-entry)/risk;
       ctx.fillStyle="rgba(8,153,129,.20)";ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
       ctx.fillStyle="rgba(242,54,69,.20)";ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
       ctx.strokeStyle="#434651";line(g.x1,g.yE,g.x2,g.yE);
       const pct=v=>Math.abs(v/entry*100).toFixed(3)+"%";
-      label(`Target: ${fmt(Math.abs(tp-entry),dec)} (${pct(tp-entry)}) ${fmt(Math.abs(tp-entry)*qty,1)}, Amount: ${fmt(100+Math.abs(tp-entry)*qty,1)}`,g.x1+4,g.yT,"#089981");
+      label(`Target: ${fmt(Math.abs(tp-entry),dec)} (${pct(tp-entry)}) ${fmt(Math.abs(tp-entry)*qty,1)}, Amount: ${fmt((S.replay.on?S.replay.balance:100)+Math.abs(tp-entry)*qty,1)}`,g.x1+4,g.yT,"#089981");
       label(`${pnl>=0?"Open":"Closed"} PnL: ${fmt(pnl,3)}, Qty: ${fmt(qty,0)}  Risk/reward ratio: ${rr.toFixed(2)}`,g.x1+4,g.yE,"#f23645");
-      label(`Stop: ${fmt(Math.abs(sl-entry),dec)} (${pct(sl-entry)}) ${fmt(Math.abs(sl-entry)*qty,1)}, Amount: ${fmt(100-Math.abs(sl-entry)*qty,1)}`,g.x1+4,g.yS,"#f23645")}}
+      label(`Stop: ${fmt(Math.abs(sl-entry),dec)} (${pct(sl-entry)}) ${fmt(Math.abs(sl-entry)*qty,1)}, Amount: ${fmt((S.replay.on?S.replay.balance:100)-Math.abs(sl-entry)*qty,1)}`,g.x1+4,g.yS,"#f23645")}}
    }}
   ctx.globalAlpha=1;
   if(idx===selIdx){ctx.fillStyle="#fff";ctx.strokeStyle="#2962ff";ctx.lineWidth=2;
@@ -1822,7 +2267,7 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
   line(0,y,W,y);line(x,0,x,H);
   ctx.fillStyle="#2962ff";ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();
   label(fmt(price,dec),W-76,y,"#1c1e24");
-  const tl=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",weekday:"short",day:"2-digit",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(time*1000));
+  const tl=isBlind()?"Blind test":new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",weekday:"short",day:"2-digit",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(time*1000));
   label(tl,Math.max(4,Math.min(x-60,W-170)),H-14,"#1c1e24")}
  ctx.globalAlpha=1;
  const ub=$("undoBtn");if(ub)ub.style.display=drawings().length?"flex":"none"}
@@ -1831,7 +2276,7 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
 function wrapXY(e){const r=$("chartwrap").getBoundingClientRect();
  return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}}
 $("chartwrap").addEventListener("pointerdown",e=>{
- if(S.view!=="chart"&&innerWidth<=820)return;
+ if(S.view!=="chart"&&innerWidth<=767)return;
  const{x,y,w}=wrapXY(e);
  /* price-scale long press */
  const scaleX=SP.position==="left"?x<72:x>w-72;
@@ -1901,7 +2346,7 @@ setTool=function(id){selIdx=-1;guidePt=null;_setTool(id);refreshDrawUI();drawOve
 const _switchMarket=switchMarket;
 switchMarket=function(k){selIdx=-1;guidePt=null;_switchMarket(k);refreshDrawUI()};
 const _checkAlerts=checkAlerts;
-checkAlerts=function(k,price){if(!S.alerts.length)return;let changed=false;
+checkAlerts=function(k,price){if(S.replay.on||!S.alerts.length)return;let changed=false;
  S.alerts=S.alerts.filter(a=>{if(a.market!==k)return true;
   if(a.expires&&Date.now()>a.expires){changed=true;return false}
   const crossed=a.dir>0?(a.prev<a.price&&price>=a.price):(a.prev>a.price&&price<=a.price);
@@ -1948,23 +2393,23 @@ function showView(v){S.view=v;
  document.querySelectorAll("#bottomNav button").forEach(b=>
   b.classList.toggle("sel",b.dataset.nav===v));
  if(v==="chart"){const w=$("chartwrap");
-  requestAnimationFrame(()=>{if(w.clientWidth>0){chart.resize(w.clientWidth,w.clientHeight);sizeOverlay()}})}}
+  requestAnimationFrame(resizeChartPreservingView)}}
 function buildTfPills(){$("pillTf").textContent=TFS[S.tf]}
 function setTf(tf){haptic();S.tf=tf;buildTfPills();updateWatermark();loadFeed()}
 function switchMarket(k){haptic();S.market=k;pendingPoints=[];
  const cw=$("chartwrap");cw.classList.add("fading");
  requestAnimationFrame(()=>requestAnimationFrame(()=>cw.classList.remove("fading")));
- $("symPillText").textContent=MARKETS[k].label;
- $("lgName").textContent=MARKETS[k].full;
- $("lgCoin").innerHTML=coinHtml(MARKETS[k]);
- $("pillCoin").innerHTML=coinHtml(MARKETS[k]);
+ $("symPillText").textContent=blindText(isBlind(),MARKETS[k].label);
+ $("lgName").textContent=blindText(isBlind(),MARKETS[k].full);
+ $("lgCoin").innerHTML=isBlind()?'<span class="coin" style="background:#434651">?</span>':coinHtml(MARKETS[k]);
+ $("pillCoin").innerHTML=isBlind()?'<span class="coin" style="background:#434651">?</span>':coinHtml(MARKETS[k]);
  applyPriceFormat();renderWatch();updateWatermark();drawOverlay();drawTradeLines();loadFeed()}
-$("symPill").onclick=openSymbol;
+$("symPill").onclick=()=>{if(isBlind()){toast("Blind test — symbol hidden until you exit replay");return}openSymbol()};
 $("drawBtn").onclick=()=>openDrawings();
 $("hubBtn").onclick=openAnalysis;
 $("moreBtn").onclick=openMore;
 $("indChip").onclick=openIndicators;
-$("backBtn").onclick=()=>showView("watch");
+$("backBtn").onclick=()=>{if(isBlind()){toast("Blind test — exit replay to reveal the symbol");return}showView("watch")};
 $("undoBtn").onclick=undoDrawing;
 $("wlMenu").onclick=openMore;
 $("wlSearchBtn").onclick=()=>{const r=$("wlSearchRow");
