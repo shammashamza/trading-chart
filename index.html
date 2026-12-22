@@ -32,7 +32,7 @@ _ews.onerror=function(){window.__tcEarly.failed=true};}catch(e){window.__tcEarly
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--bg:#ffffff;--panel:#ffffff;--card:#f2f3f5;--border:#e0e3eb;--hair:#e6e8ee;--text:#131722;--muted:#5d606b;--blue:#2962ff;--green:#089981;--red:#f23645;--shadow:0 4px 24px rgba(0,0,0,.12)}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px -apple-system,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);font:14px -apple-system,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 button,select,input{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
 button{cursor:pointer}
 .pill:active,.circlebtn:active,.toolcard:active,.brokercard:active,#bottomNav button:active,.pill.icons button:active,#favBar button:active{transform:scale(.97)}
@@ -79,7 +79,7 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 #bottomNav button.sel{background:var(--card);font-weight:600}
 /* ---------- chart ---------- */
 #chartArea{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--bg)}
-#chartwrap{flex:1;position:relative;min-width:0;min-height:0;background:var(--bg);transition:opacity .35s ease}
+#chartwrap{touch-action:none;flex:1;position:relative;min-width:0;min-height:0;background:var(--bg);transition:opacity .35s ease}
 #chartwrap.fading{opacity:.25}
 #chart{position:absolute;inset:0;z-index:2;touch-action:none}
 #watermark{position:absolute;inset:0;z-index:1;font-family:"Trebuchet MS",-apple-system,Roboto,sans-serif;display:none;flex-direction:column;align-items:center;justify-content:center;transform:translateY(-4%);pointer-events:none;overflow:hidden;white-space:nowrap;text-align:center}
@@ -129,8 +129,8 @@ label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
 /* ---------- sheets ---------- */
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);color:var(--text);border-radius:24px 24px 0 0;box-shadow:0 -6px 32px rgba(0,0,0,.18);overflow-y:auto;max-height:92dvh;padding:0 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(102%);opacity:.6;transition:transform .34s cubic-bezier(.32,.72,.24,1),opacity .25s ease}
 .sheet.open{transform:translateY(0);opacity:1}
-#sheetBackdrop{position:fixed;inset:0;z-index:29;background:rgba(19,23,34,.38);opacity:0;pointer-events:none;transition:opacity .28s ease}
-#sheetBackdrop.on{opacity:1;pointer-events:auto}
+#sheetBackdrop{position:fixed;inset:0;z-index:29;background:rgba(19,23,34,.38);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s ease,visibility 0s .28s}
+#sheetBackdrop.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .28s ease}
 .sheet.hidden{display:none}
 #tester{max-height:60dvh}
 .grab{width:36px;height:5px;border-radius:999px;background:#c8ccd6;margin:9px auto 4px}
@@ -835,8 +835,10 @@ const chart=LightweightCharts.createChart($("chart"),{
  timeScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor,timeVisible:true,secondsVisible:false,rightOffset:4,barSpacing:9,
   tickMarkFormatter:qatarTickFormatter},
  localization:{timeFormatter:t=>isBlind()?"Blind test":qatarDateTime(t)+" Qatar"},
- handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+ handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+function restoreChartScroll(){try{chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}})}catch(e){}
+ const bd=$("sheetBackdrop");if(bd&&![...document.querySelectorAll(".sheet")].some(el=>!el.classList.contains("hidden")&&el.classList.contains("open")))bd.classList.remove("on")}
 let candleSeries=chart.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
  priceLineStyle:LightweightCharts.LineStyle.Dotted,priceLineColor:"#b2b5be",priceLineWidth:1,
  borderVisible:CS.border,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
@@ -984,7 +986,7 @@ function setTool(id){haptic();
  if(id==="magnet"){S.magnet=!S.magnet;closeSheets();showStatus(`<b>Magnet ${S.magnet?"on":"off"}</b><div class="note">Snap to candle OHLC ${S.magnet?"enabled":"disabled"}.</div>`);setTimeout(()=>showStatus(null),1800);return}
  if(id==="trash"){S.drawings[S.market]=[];saveDrawings();drawOverlay();closeSheets();return}
  S.tool=id;pendingPoints=[];brushPts=null;
- $("overlay").className=id==="cursor"?"":"drawing";buildDrawbar();closeSheets();
+ $("overlay").className=id==="cursor"?"":"drawing";if(id==="cursor")restoreChartScroll();buildDrawbar();closeSheets();
  if(id!=="cursor")showView("chart")}
 function sizeOverlay(){const w=$("chartwrap"),o=$("overlay");
  o.width=w.clientWidth*devicePixelRatio;o.height=w.clientHeight*devicePixelRatio;
@@ -1319,7 +1321,8 @@ function openSheet(html){const p=$("sidepanel");p.innerHTML=html;p.scrollTop=0;s
 function closeSheets(){hideSheetEl($("sidepanel"))}
 function closeAllSheets(){try{closeSheets()}catch(e){}
  try{const t=$("tester");if(t&&!t.classList.contains("hidden"))hideSheetEl(t)}catch(e){}
- try{const pp=$("palettePop");if(pp)pp.style.display="none"}catch(e){}}
+ try{const pp=$("palettePop");if(pp)pp.style.display="none"}catch(e){}
+ try{restoreChartScroll()}catch(e){}}
 function closeTopSheet(){try{const pp=$("palettePop");
   if(pp&&pp.style.display==="block"){pp.style.display="none";return true}}catch(e){}
  const sp=$("sidepanel");
@@ -2048,9 +2051,9 @@ $("chartwrap").addEventListener("pointermove",e=>{
  e.stopPropagation();e.preventDefault()},true);
 $("chartwrap").addEventListener("pointerup",()=>{
  if(!replayDragLine)return;replayDragLine=null;
- chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
-  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+ restoreChartScroll();
  updateReplaySLTP()},true);
+$("chartwrap").addEventListener("pointercancel",()=>{if(replayDragLine){replayDragLine=null;restoreChartScroll()}},true);
 
 /* ---- results / journal ---- */
 function openReplayResults(){
@@ -2069,7 +2072,7 @@ function resetReplaySession(){
  beginReplay({mode:r.mode,blind:r.blind,balance0:r.balance0,riskPct:r.riskPct,costR:r.costR,
   dateEpoch:S.candles[r.startIdx]?S.candles[r.startIdx].time:null});
  closeSheets();toast("Session reset to the same start bar")}
-function exitReplay(){
+function exitReplay(){restoreChartScroll();
  const r=S.replay;
  const done=()=>{clearInterval(r.timer);r.on=false;r.playing=false;r.paper=null;
   $("replaybar").style.display="none";replayLines=[];
@@ -2309,7 +2312,7 @@ function refreshDrawUI(){
   $("dtWidth").textContent=(d.width||1)+"px"}
  if(!d)$("palettePop").style.display="none";
  updateStepBanner();buildDrawbar()}
-function exitDrawMode(){S.tool="cursor";pendingPoints=[];guidePt=null;selIdx=-1;
+function exitDrawMode(){S.tool="cursor";pendingPoints=[];guidePt=null;selIdx=-1;restoreChartScroll();
  $("overlay").className="";refreshDrawUI();drawOverlay()}
 function updateStepBanner(){const b=$("stepBanner");
  if(S.tool==="cursor"||S.tool==="brush"||S.tool==="path"){b.style.display="none";return}
@@ -2533,10 +2536,11 @@ $("chartwrap").addEventListener("pointerdown",e=>{
    try{e.target.setPointerCapture(e.pointerId)}catch(err){}
    e.stopPropagation();e.preventDefault();return}
   if(hitDrawing(x,y)===selIdx){const p=overlayPoint(e);
-   dragState={kind:"body",sx:x,sy:y,start:p,orig:JSON.parse(JSON.stringify(d.pts)),origEnd:d.posEndTime||null};
-   chart.applyOptions({handleScroll:false,handleScale:false});
-   try{e.target.setPointerCapture(e.pointerId)}catch(err){}
-   e.stopPropagation();e.preventDefault();return}}
+   /* quick drag = chart scroll; hold 350ms then drag = move drawing */
+   dragState={kind:"bodyWait",sx:x,sy:y,start:p,orig:JSON.parse(JSON.stringify(d.pts)),origEnd:d.posEndTime||null,
+    timer:setTimeout(()=>{if(dragState&&dragState.kind==="bodyWait"){dragState.kind="body";haptic();
+     chart.applyOptions({handleScroll:false,handleScale:false})}},350)};
+   return}}
  dragState={kind:"tap",sx:x,sy:y,t:Date.now(),
   timer:setTimeout(()=>{if(!dragState||dragState.kind!=="tap")return;
    const idx=hitDrawing(x,y);
@@ -2548,7 +2552,7 @@ $("chartwrap").addEventListener("pointermove",e=>{
  if(S.tool!=="cursor"){const p=overlayPoint(e);
   if(p){guidePt={x,y,price:p.price,time:p.time};drawOverlay()}}
  if(!dragState)return;
- if(dragState.kind==="tap"||dragState.kind==="scalePress"){
+ if(dragState.kind==="tap"||dragState.kind==="scalePress"||dragState.kind==="bodyWait"){
   if(Math.hypot(x-dragState.sx,y-dragState.sy)>10){clearTimeout(dragState.timer);dragState=null}return}
  const d=selDrawing();if(!d)return;
  const p=overlayPoint(e);if(!p)return;
@@ -2564,10 +2568,9 @@ function endDrag(e){
  if(!dragState)return;
  const ds=dragState;dragState=null;clearTimeout(ds.timer);
  if(ds.kind==="handle"||ds.kind==="body"){
-  chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
-   handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+  restoreChartScroll();
   saveDrawings();drawOverlay();return}
- if(ds.kind==="tap"&&S.tool==="cursor"){
+ if((ds.kind==="tap"||ds.kind==="bodyWait")&&S.tool==="cursor"){
   const{x,y}=wrapXY(e);
   if(Math.hypot(x-ds.sx,y-ds.sy)<10&&Date.now()-ds.t<450){
    const idx=hitDrawing(x,y);
@@ -3573,7 +3576,7 @@ function destroyPanes(){for(const p of paneCharts)try{p.chart.remove()}catch(e){
 function setProLayout(n){PRO.layout=n;savePro();closeSheets();showView("chart");
  destroyPanes();
  proGrid.className=n>1?"on l"+n:"";proGridBar.className=n>1?"on":"";
- if(n===1)return;
+ if(n===1){restoreChartScroll();return}
  for(let i=0;i<n;i++){const pane=PRO.panes[i]||{market:"gold",tf:900};
   const el=document.createElement("div");el.className="proPane"+(i===activePane?" active":"");
   el.innerHTML=`<div class="ppHead">
@@ -3592,7 +3595,7 @@ function setProLayout(n){PRO.layout=n;savePro();closeSheets();showView("chart");
     fontFamily:"'Trebuchet MS',-apple-system,Roboto,sans-serif",attributionLogo:false},
    grid:{vertLines:{visible:false},horzLines:{visible:false}},
    timeScale:{timeVisible:true,rightOffset:3,barSpacing:7,tickMarkFormatter:qatarTickFormatter},
-   handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+   handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
    handleScale:{mouseWheel:true,pinch:true}});
   const ser=ch.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
    borderVisible:true,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
