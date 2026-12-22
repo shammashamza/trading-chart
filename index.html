@@ -4568,6 +4568,28 @@ function posDateTxt(t,withTime){
   .formatToParts(new Date(t*1000)).forEach(x=>p[x.type]=x.value);
  return `${p.weekday} ${p.day} ${p.month} '${p.year}`+
   (withTime?` ${p.hour}:${p.minute}`:"")}
+/* ---- progressive darkening after entry tap ---- */
+function posProgress(dir,entry,stop,target,cur){
+ const move=dir*(cur-entry);
+ if(!isFinite(move))return{side:null,pct:0,signedPct:0,opacity:.12};
+ if(move>=0){const den=Math.abs(target-entry);
+  const pct=den>0?Math.min(100,Math.max(0,move/den*100)):100;
+  return{side:"tp",pct,signedPct:pct,opacity:.12+.33*pct/100}}
+ const den=Math.abs(stop-entry);
+ const pct=den>0?Math.min(100,Math.max(0,-move/den*100)):100;
+ return{side:"sl",pct,signedPct:-pct,opacity:.12+.33*pct/100}}
+const posShadeShown=new WeakMap();let posShadeRaf=0;
+function posShadePrice(d,cur,closed){
+ if(closed||d.posProgressive===false){posShadeShown.set(d,cur);return cur}
+ const prev=posShadeShown.get(d);
+ if(prev==null||!isFinite(prev)){posShadeShown.set(d,cur);return cur}
+ const next=prev+(cur-prev)*.38;
+ if(Math.abs(cur-next)<=Math.max(1e-9,Math.abs(cur)*1e-7)){
+  posShadeShown.set(d,cur);return cur}
+ posShadeShown.set(d,next);
+ if(!posShadeRaf)posShadeRaf=requestAnimationFrame(()=>{
+  posShadeRaf=0;try{drawOverlay()}catch(e){}});
+ return next}
 function drawPositions(ctx,W,H){
  const dec=MARKETS[S.market].dec;
  if(!hideDrawings)drawings().forEach((d,idx)=>{
@@ -4583,12 +4605,40 @@ function drawPositions(ctx,W,H){
   const pnl=closed?closed.pnl:c.pnl,qty=c.qty,
    rr=closed?closed.rr:c.rr;
   const pending=posIsPending(d)&&posFadeOn(d);
-  const zoneA=pending?.07:.32;
+  const progressive=!pending&&(d.posActive||closed)&&d.posProgressive!==false;
+  const shadeCur=pending?entry:posShadePrice(d,cur,closed);
+  let prog=posProgress(dir,entry,stop,target,shadeCur);
+  if(closed)prog={side:closed.reason==="target"?"tp":"sl",pct:100,
+   signedPct:closed.reason==="target"?100:-100,opacity:.45};
   ctx.save();ctx.globalAlpha=d.opacity==null?1:d.opacity;
-  ctx.fillStyle=`rgba(242,54,69,${zoneA})`;
-  ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
-  ctx.fillStyle=`rgba(8,153,129,${zoneA})`;
-  ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
+  if(pending){
+   ctx.fillStyle="rgba(242,54,69,.07)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
+   ctx.fillStyle="rgba(8,153,129,.07)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE))}
+  else if(!progressive){
+   ctx.fillStyle="rgba(242,54,69,.32)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
+   ctx.fillStyle="rgba(8,153,129,.32)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE))}
+  else{
+   /* remaining zones light; travelled segment entry->price darkens
+      progressively (opacity .12 at entry -> .45 at TP/SL) */
+   ctx.fillStyle="rgba(242,54,69,.12)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yS),g.x2-g.x1,Math.abs(g.yS-g.yE));
+   ctx.fillStyle="rgba(8,153,129,.12)";
+   ctx.fillRect(g.x1,Math.min(g.yE,g.yT),g.x2-g.x1,Math.abs(g.yT-g.yE));
+   let yCur=null;
+   try{yCur=candleSeries.priceToCoordinate(shadeCur)}catch(e){}
+   if(yCur!=null&&isFinite(yCur)&&prog.pct>0){
+    const yLim=prog.side==="tp"?g.yT:g.yS;
+    const ySeg=Math.min(Math.max(yCur,Math.min(g.yE,yLim)),
+     Math.max(g.yE,yLim));
+    ctx.fillStyle=prog.side==="tp"
+     ?`rgba(8,153,129,${prog.opacity})`
+     :`rgba(242,54,69,${prog.opacity})`;
+    ctx.fillRect(g.x1,Math.min(g.yE,ySeg),g.x2-g.x1,
+     Math.abs(ySeg-g.yE))}}
   ctx.strokeStyle=pending?"#b2b5be":"#434651";ctx.lineWidth=pending?1:1.5;
   ctx.setLineDash(pending?[5,4]:[2,3]);
   ctx.beginPath();ctx.moveTo(g.x1,g.yE);ctx.lineTo(g.x2,g.yE);
@@ -4601,7 +4651,10 @@ function drawPositions(ctx,W,H){
      `Qty: ${fmt(qty,2)} lots \u00b7 Risk/reward ratio: ${posTrim(rr,2)}`],
      g.x1,g.yE-4,"#787b86",W);
     else posPill(ctx,[`${closed?"Closed":"Open"} PnL: ${posFmtPnl(pnl)}, Qty: ${fmt(qty,2)} lots`,
-     `Risk/reward ratio: ${posTrim(rr,2)}`],
+     `Risk/reward ratio: ${posTrim(rr,2)}`+(progressive?
+      (prog.pct<.5?" \u00b7 at entry":
+       prog.side==="tp"?` \u00b7 +${Math.round(prog.pct)}% to TP`
+       :` \u00b7 -${Math.round(prog.pct)}% to SL`):"")],
      g.x1,g.yE-4,pnl>=0?"#089981":"#f23645",W);
     posPill(ctx,[`Target: ${fmt(c.targetDist,dec)} (${c.targetPct.toFixed(3)}%) ${fmt(c.targetPips,1)} ${c.spec.unit}, Amount: ${posFmtAmt(c.targetAmount)}`],
      g.x1,g.yT+(g.yT<g.yE?-26:4),pending?"#9aa0ae":"#089981",W)}
@@ -4677,6 +4730,7 @@ openDrawingSettings=function(){const d=selDrawing();
   `edit the amount directly.</div>`+
   `<label class="chk"><input type="checkbox" id="psLabels" ${d.posLabels!==false?"checked":""}> Show labels</label>
    <label class="chk"><input type="checkbox" id="psFade" ${d.posFade!==false?"checked":""}> Fade until entry (zones go dark when price taps entry)</label>
+   <label class="chk"><input type="checkbox" id="psProgressive" ${d.posProgressive!==false?"checked":""}> Progressive shading (darkens as price moves to TP/SL)</label>
    <div class="note">State: ${d.posClosed?"Closed":posIsPending(d)?"Pending entry \u2014 zones faded":"Active \u2014 entry tapped"}</div>`+
   (d.posClosed?`<button class="primary" onclick="reopenPosition()">Reopen position</button>`:"")+
   `<div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
@@ -4701,6 +4755,7 @@ function applyPosSettings(){const d=selDrawing();if(!d)return;
  if(contract>0)d.contractSize=contract;else delete d.contractSize;
  d.posLabels=$("psLabels").checked;
  d.posFade=$("psFade").checked;
+ d.posProgressive=$("psProgressive").checked;
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
 /* ---- legend SELL/BUY quote boxes (real bid/ask only) ---- */
 function renderLegendQuote(){
