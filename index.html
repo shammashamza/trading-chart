@@ -3,160 +3,235 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<title>Trading Chart — Gold · US100 · S&amp;P 500</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="theme-color" content="#ffffff">
+<title>Trading Chart — Watchlist</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--bg:#ffffff;--panel:#ffffff;--border:#e0e3eb;--text:#131722;--muted:#787b86;--blue:#2962ff;--green:#089981;--red:#f23645;--bar:#000000;--bartext:#ffffff}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:13px -apple-system,"Segoe UI",Roboto,"Trebuchet MS",sans-serif}
-button,select,input{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:6px 8px;font:inherit;font-size:12px}
-button{cursor:pointer}button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+:root{--bg:#ffffff;--panel:#ffffff;--card:#f0f3fa;--border:#e0e3eb;--hair:#e6e8ee;--text:#131722;--muted:#787b86;--blue:#2962ff;--green:#089981;--red:#f23645;--shadow:0 4px 24px rgba(19,23,34,.14)}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px -apple-system,"Segoe UI",Roboto,"Trebuchet MS",sans-serif}
+button,select,input{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
+button{cursor:pointer}button.active{background:var(--text);border-color:var(--text);color:var(--bg)}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
 input[type=password],input[type=text],input[type=number]{width:100%}
 label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
-#app{display:flex;flex-direction:column;height:100dvh}
-/* ---- top black bar (sample) ---- */
-#topbar{height:54px;flex:0 0 54px;display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bar);color:var(--bartext);overflow:hidden;white-space:nowrap}
-#symPill{display:flex;align-items:center;gap:8px;height:38px;background:#2a2e39;border:none;color:#fff;border-radius:19px;padding:0 5px 0 14px;font-size:15px;font-weight:700;letter-spacing:.3px;flex:0 0 auto}
-#feedDot{width:7px;height:7px;border-radius:50%;background:#f5a623;flex:0 0 7px}
-#feedDot.live{background:#089981}
-#feedState{display:none;font-size:10px;font-weight:700;letter-spacing:.6px;color:#f5a623;flex:0 0 auto}
-#symPill .cmp{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#000}
-#plusBtn{flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:transparent;border:1.5px solid #d1d4dc;color:#fff;font-size:19px;line-height:1;padding:0}
-#tfPills{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#tfPills::-webkit-scrollbar{display:none}
-#tfPills button{background:transparent;border:none;color:#d1d4dc;font-size:15px;padding:8px 8px;border-radius:8px;flex:0 0 auto}
-#tfPills button.active{background:#2a2e39;color:#fff;font-weight:600}
-.badge{font-size:9px;font-weight:700;padding:3px 6px;border-radius:8px;border:1px solid #363c4e;color:#d1d4dc;flex:0 0 auto;letter-spacing:.4px}
-.badge.live{color:#fff;background:#089981;border-color:#089981}
-.badge.fallback{color:#f5a623;border-color:#f5a623}
-.badge.livemoney{color:#fff;background:#d32f2f;border-color:#d32f2f}
-.spacer{flex:1}
-#main{flex:1;display:flex;min-height:0;position:relative}
-/* ---- left black drawing toolbar (sample, always visible) ---- */
-#drawbar{width:52px;flex:0 0 52px;background:var(--bar);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:2px;overflow-y:auto;scrollbar-width:none}
-#drawbar::-webkit-scrollbar{display:none}
-#drawbar button{width:44px;height:48px;flex:0 0 48px;padding:0;background:transparent;border:none;border-radius:9px;color:#e8eaf0;display:flex;align-items:center;justify-content:center}
-#drawbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-#drawbar button.active{background:#2a2e39;color:#fff}
-#drawbar .sep{width:30px;border-top:1px solid #2a2e39;margin:6px 0;flex:0 0 auto}
-#drawbar .grow{flex:1}
-#chartwrap{flex:1;position:relative;min-width:0;background:var(--bg)}
+#app{display:flex;height:100dvh}
+/* ---------- watchlist (home) ---------- */
+#watchPanel{flex:0 0 380px;width:380px;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--hair);min-height:0}
+.wl-top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+.circlebtn{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:none;background:var(--panel);box-shadow:var(--shadow);font-size:17px;display:flex;align-items:center;justify-content:center;color:var(--text)}
+.wl-chips{display:flex;align-items:center;gap:10px;padding:10px 16px 4px}
+.flagchip{width:52px;height:34px;border:1px solid var(--hair);border-radius:17px;display:flex;align-items:center;justify-content:center;background:var(--panel)}
+.flagchip span{width:18px;height:18px;background:#f23645;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+.wlpill{background:#1c1e24;color:#fff;border:none;border-radius:19px;padding:8px 18px;font-size:17px;font-weight:600}
+#wlSearchRow{display:none;padding:8px 16px}
+#wlSearch{border-radius:22px;padding:11px 16px;background:var(--card);border:none;font-size:15px}
+#watchRows{flex:1;overflow-y:auto;padding-bottom:96px}
+.wl-section{color:var(--muted);font-weight:600;font-size:15px;padding:18px 16px 6px}
+.wrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--hair);cursor:pointer;background:var(--bg)}
+.wrow:active{background:var(--card)}
+.wrow.err{opacity:.55;cursor:default}
+.coin{flex:0 0 44px;width:44px;height:44px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.wrow .mid{flex:1;min-width:0}
+.wrow .sym{font-size:20px;font-weight:600;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrow .sym .dbadge{color:#f5a623;font-size:13px;font-weight:700}
+.wrow .nm{color:var(--muted);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.wrow .rt{text-align:right;font-variant-numeric:tabular-nums}
+.wrow .pr{font-size:20px;font-weight:600}
+.wrow .ch{font-size:15px;margin-top:1px}
+.up{color:var(--green)}.dn{color:var(--red)}
+/* bottom floating nav */
+#bottomNav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;background:var(--panel);border-radius:34px;box-shadow:var(--shadow);display:flex;padding:6px}
+#bottomNav button{flex:1;border:none;background:transparent;border-radius:28px;padding:7px 2px 5px;font-size:12px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:2px}
+#bottomNav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#bottomNav button.sel{background:var(--card);font-weight:600}
+/* ---------- chart ---------- */
+#chartArea{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--bg)}
+#chartwrap{flex:1;position:relative;min-width:0;min-height:0;background:var(--bg)}
 #chart{position:absolute;inset:0;touch-action:none}
-#watermark{position:absolute;inset:0;z-index:1;display:none;align-items:center;justify-content:center;transform:translateY(-6%);pointer-events:none;overflow:hidden;white-space:nowrap;font-weight:700;font-size:clamp(64px,17vw,150px);letter-spacing:1px}
+#watermark{position:absolute;inset:0;z-index:1;display:none;flex-direction:column;align-items:center;justify-content:center;transform:translateY(-4%);pointer-events:none;overflow:hidden;white-space:nowrap;text-align:center}
+#watermark .wmTf{font-size:clamp(54px,14vw,110px);font-weight:700;line-height:1}
+#watermark .wmName{font-size:clamp(24px,6vw,44px);font-weight:600}
 #overlay{position:absolute;inset:0;pointer-events:none;z-index:3}
 #overlay.drawing{pointer-events:auto;touch-action:none}
-/* ---- legend block (sample) ---- */
-#legend{position:absolute;top:10px;left:12px;z-index:4;pointer-events:none;color:var(--text);max-width:calc(100% - 80px)}
-#legend .lgname{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;letter-spacing:-.2px;white-space:nowrap}
+#legend{position:absolute;top:12px;left:14px;z-index:4;pointer-events:none;color:var(--text);max-width:calc(100% - 80px)}
+#legend .lgname{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:600;letter-spacing:-.2px;white-space:nowrap}
 #legend .lgname #lgName{overflow:hidden;text-overflow:ellipsis}
-#legend .coin{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#f0b90b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
-#legend .lgprice{font-size:15px;margin-top:4px;font-variant-numeric:tabular-nums}
-#legend .lgprice .chg{margin-left:8px}
-#legend .sellbuy{display:flex;align-items:center;gap:10px;margin-top:9px}
-#legend .sb{pointer-events:auto;background:transparent;border-radius:6px;padding:0;text-align:center;line-height:1.2;width:92px;height:46px;flex:0 0 92px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#legend .sb .p{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-#legend .sb .p sup{font-size:10px}
-#legend .sb .t{font-size:11px;letter-spacing:1.5px;margin-top:1px}
-#legend .sb.sell{border:1.5px solid #f23645;color:#f23645}
-#legend .sb.buy{border:1.5px solid #2962ff;color:#2962ff}
-#legend #spreadVal{font-size:13px;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
-#legend .indchip{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;margin-top:10px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 11px;font-size:14px}
-#countdown{position:absolute;right:2px;z-index:4;font-size:11px;color:var(--muted);width:66px;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;display:none}
-#gotoRT{position:absolute;right:74px;bottom:44px;z-index:5;display:none;background:var(--panel);color:var(--text)}
-#status{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:6;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:10px 14px;text-align:center;display:none;max-width:92%}
-.sheet h3{font-size:12px;color:var(--muted);padding:10px 10px 6px;text-transform:uppercase;letter-spacing:.5px}
-.wrow{display:flex;justify-content:space-between;padding:11px 10px;border-bottom:1px solid var(--border);cursor:pointer}
-.wrow.sel{background:rgba(120,123,134,.14)}.wrow .n{font-weight:600}.wrow .s{color:var(--muted);font-size:11px}
-/* ---- bottom black bar (sample) ---- */
-#bottombar{height:calc(42px + env(safe-area-inset-bottom));flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--bar);color:#d1d4dc;font-size:14px;padding-bottom:env(safe-area-inset-bottom)}
-#rangeBtn{background:transparent;border:none;color:#d1d4dc;font-size:14px;padding:6px 2px}
-#clock{font-variant-numeric:tabular-nums;color:#d1d4dc}
-.sheet{position:absolute;z-index:10;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.18);overflow:auto;padding:0 16px 20px}
-.grab{width:40px;height:4px;border-radius:2px;background:var(--border);margin:8px auto 2px}
-.sheettitle{font-size:16px;font-weight:600;padding:8px 0}
-.sheetclose{background:transparent;border:none;color:var(--muted);font-size:16px;padding:8px 2px}
+#legend .coin{flex:0 0 26px;width:26px;height:26px;font-size:12px}
+#feedDot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#f5a623}
+#feedDot.live{background:#089981}
+#feedState{display:none;font-size:10px;font-weight:700;letter-spacing:.6px;color:#f5a623}
+#legend .indchip{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;margin-top:9px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:3px 11px;font-size:14px}
+#backBtn{position:absolute;top:12px;right:12px;z-index:5}
+#countdown{position:absolute;right:2px;z-index:4;font-size:11px;color:var(--text);width:66px;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;display:none}
+#gotoRT{position:absolute;right:14px;bottom:96px;z-index:5;display:none;background:var(--panel);color:var(--text);border-radius:18px;box-shadow:var(--shadow);border:none;padding:9px 14px}
+#undoBtn{position:absolute;left:14px;bottom:96px;z-index:5;display:none}
+#favBar{position:absolute;left:10px;top:110px;z-index:5;display:none;flex-direction:column;gap:8px}
+#favBar button{width:42px;height:42px;border-radius:50%;border:none;background:var(--panel);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;color:var(--text)}
+#favBar button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#favBar button.active{background:var(--text);color:var(--bg)}
+#status{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 16px;text-align:center;display:none;max-width:92%;box-shadow:var(--shadow)}
+/* floating bottom pills */
+#chartPills{display:flex;justify-content:space-between;gap:10px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+.pill{background:var(--panel);border:none;border-radius:30px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;padding:7px 18px 7px 8px;font-size:19px;font-weight:600;color:var(--text)}
+.pill .coin{flex:0 0 42px;width:42px;height:42px}
+.pill .tf{font-weight:500;margin-left:6px}
+.pill.icons{padding:7px 10px;gap:2px}
+.pill.icons button{border:none;background:transparent;width:46px;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;color:var(--text);position:relative}
+.pill.icons button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pill.icons .dot{position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+/* ---------- sheets ---------- */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);color:var(--text);border-radius:22px 22px 0 0;box-shadow:0 -6px 32px rgba(19,23,34,.22);overflow-y:auto;max-height:92dvh;padding:0 16px calc(20px + env(safe-area-inset-bottom))}
 .sheet.hidden{display:none}
-#tester{left:0;right:0;bottom:0;max-height:52%;border-bottom:none;border-left:none;border-right:none}
-#sidepanel{top:0;right:0;bottom:0;width:340px;max-width:100%;border-right:none;border-radius:16px 0 0 16px}
+#tester{max-height:60dvh}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--border);margin:9px auto 4px}
+.sheethead{display:flex;align-items:center;justify-content:space-between;padding:8px 0 12px}
+.sheethead .sp{width:44px}
+.sheettitle{font-size:19px;font-weight:700;text-align:center}
+.sheetclose{width:44px;height:44px;border-radius:50%;border:none;background:var(--panel);box-shadow:var(--shadow);font-size:17px;color:var(--text)}
+.sheet h3{font-size:13px;color:var(--muted);padding:16px 2px 8px;text-transform:uppercase;letter-spacing:.6px}
+.cardgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cardgrid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toolcard{position:relative;background:var(--card);border:none;border-radius:16px;padding:20px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;color:var(--text);text-align:center;min-height:96px;justify-content:center}
+.toolcard svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.toolcard.active{outline:2px solid var(--blue)}
+.toolcard .star{position:absolute;top:6px;right:8px;border:none;background:transparent;color:#c8ccd6;font-size:17px;padding:4px;line-height:1}
+.toolcard .star.fav{color:#f5a623}
+.brokercard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:none;border-radius:18px;padding:16px;margin:0 0 12px;color:var(--text)}
+.brokercard .bico{flex:0 0 52px;width:52px;height:52px;border-radius:13px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}
+.brokercard .bn{font-size:19px;font-weight:600}
+.brokercard .bs{color:var(--muted);font-size:14px;margin-top:2px}
+.bigcard{width:100%;background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:22px 10px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:16px;color:var(--text);margin:14px 0 4px;
+ background-image:linear-gradient(var(--card),var(--card)),linear-gradient(90deg,#e91e8c,#2962ff);background-origin:border-box;background-clip:padding-box,border-box}
+.bigcard svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.searchpill{width:100%;border:none;background:var(--card);border-radius:26px;padding:13px 18px;font-size:16px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:none;background:transparent;color:var(--muted);font-size:16px;font-weight:600;padding:8px 14px;border-radius:18px}
+.tabs button.active{background:var(--card);color:var(--text)}
+.tfpills{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.tfpills button{border:none;background:var(--card);border-radius:18px;padding:10px 18px;font-size:16px;font-weight:600;color:var(--text)}
+.tfpills button.active{background:#1c1e24;color:#fff}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin:8px 0}
-.stat{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:7px}.stat b{display:block;font-size:15px}.stat span{color:var(--muted);font-size:10px}
+.stat{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px}.stat b{display:block;font-size:15px}.stat span{color:var(--muted);font-size:10px}
 table{width:100%;border-collapse:collapse;font-size:11px}th,td{padding:4px 5px;border-bottom:1px solid var(--border);text-align:right}th{color:var(--muted)}td:first-child,th:first-child{text-align:left}
 tr.clickable{cursor:pointer}
-.note{font-size:11px;color:var(--muted);line-height:1.5;margin:8px 0}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin:8px 0}
 .err{color:var(--red);font-size:12px;margin:6px 0;min-height:14px}
 .ok{color:var(--green)}
-#replaybar{display:none;align-items:center;gap:6px;padding:6px 8px;background:var(--panel);color:var(--text);border-top:1px solid var(--border);flex-wrap:wrap}
+.badge{font-size:10px;font-weight:700;padding:4px 8px;border-radius:9px;border:1px solid var(--border);color:var(--muted);letter-spacing:.4px}
+.badge.live{color:#fff;background:#089981;border-color:#089981}
+.badge.livemoney{color:#fff;background:#d32f2f;border-color:#d32f2f}
+#replaybar{display:none;align-items:center;gap:6px;padding:8px 10px;background:var(--panel);color:var(--text);border-top:1px solid var(--hair);flex-wrap:wrap;font-size:13px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:center;justify-content:center}
-#modal .box{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:18px;width:340px;max-width:92vw;line-height:1.6}
+#modal .box{background:var(--panel);color:var(--text);border-radius:16px;padding:18px;width:340px;max-width:92vw;line-height:1.6}
 .buy{background:#089981!important;border-color:#089981!important;color:#fff;font-weight:700}
 .sell{background:#d32f2f!important;border-color:#d32f2f!important;color:#fff;font-weight:700}
-.chk{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
+.chk{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--hair);font-size:15px;color:var(--text)}
 .chk input{width:20px;height:20px;accent-color:var(--blue)}
-.actrow{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:15px;padding:16px 4px;border-radius:0}
+.actrow{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--hair);color:var(--text);font-size:16px;padding:16px 4px;border-radius:0}
 .settabs{display:flex;gap:4px;margin:10px 0 4px;flex-wrap:wrap}
 .settabs button{flex:1;min-height:38px}
-.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-bottom:1px solid var(--border);font-size:13px}
-.setrow label{margin:0;font-size:13px;color:var(--text)}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;border-bottom:1px solid var(--hair);font-size:14px}
+.setrow label{margin:0;font-size:14px;color:var(--text)}
 .setrow input[type=color]{width:54px;height:36px;flex:0 0 54px;padding:2px;background:transparent;cursor:pointer}
 .setrow input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;accent-color:var(--blue)}
 .setrow select{min-height:38px;min-width:74px}
 .setrow input:disabled{opacity:.35}
 .presetrow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.presetrow button{min-height:38px;flex:1}
+.presetrow button{min-height:40px;flex:1;border-radius:12px}
+.sellbuy{display:flex;align-items:center;gap:10px;margin:10px 0}
+.sellbuy .sb{flex:1;border-radius:10px;padding:9px 0;text-align:center;background:transparent}
+.sellbuy .sb .p{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.sellbuy .sb .p sup{font-size:11px}
+.sellbuy .sb .t{font-size:11px;letter-spacing:1.5px}
+.sellbuy .sb.sellb{border:1.5px solid #f23645;color:#f23645}
+.sellbuy .sb.buyb{border:1.5px solid #2962ff;color:#2962ff}
+.sellbuy .spread{font-size:14px;min-width:36px;text-align:center}
+.switchrow{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 4px;font-size:16px}
+.switchrow input{width:52px;height:30px;accent-color:#34c759}
+@media(min-width:821px){
+ .sheet{left:auto;right:18px;width:520px;max-width:calc(100vw - 36px);bottom:18px;border-radius:22px}
+ #bottomNav{display:none}
+ #watchRows{padding-bottom:20px}
+}
 @media(max-width:820px){
- #sidepanel{width:100%;top:56px;left:0;border-radius:16px 16px 0 0}
+ #watchPanel{flex:1;width:auto;border-right:none}
+ #chartArea{display:none}
+ body.view-chart #watchPanel{display:none}
+ body.view-chart #chartArea{display:flex}
+ body.view-chart #bottomNav{display:none}
 }
 </style>
 </head>
 <body>
 <div id="app">
- <div id="topbar">
-  <button id="symPill" aria-label="Symbol"><span id="feedDot"></span><span id="symPillText">XAUUSD</span><span class="cmp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="6" width="7" height="12" rx="1"/><rect x="14" y="6" width="7" height="12" rx="1"/></svg></span></button>
-  <button id="plusBtn" aria-label="Actions">+</button>
-  <div id="tfPills"></div>
-  <span id="feedState">FALLBACK</span>
- </div>
- <div id="main">
-  <div id="drawbar"></div>
+ <section id="watchPanel">
+  <div class="wl-top">
+   <button class="circlebtn" id="wlMenu" aria-label="Menu">•••</button>
+   <button class="circlebtn" id="wlSearchBtn" aria-label="Search">⌕</button>
+  </div>
+  <div class="wl-chips"><div class="flagchip"><span></span></div><button class="wlpill">Watchlist</button></div>
+  <div id="wlSearchRow"><input type="text" id="wlSearch" placeholder="Search symbols"></div>
+  <div id="watchRows"></div>
+ </section>
+ <section id="chartArea">
   <div id="chartwrap">
    <div id="chart"></div><div id="watermark"></div><canvas id="overlay"></canvas>
    <div id="legend">
-    <div class="lgname"><span class="coin" id="lgCoin">◈</span><span id="lgName">Gold Spot / U.S. Dollar</span></div>
-    <div class="lgprice"><span id="lgPrice">—</span><span class="chg" id="lgChg"></span></div>
-    <div class="sellbuy">
-     <button class="sb sell" id="sellBox"><div class="p" id="sellPrice">—</div><div class="t">SELL</div></button>
-     <span id="spreadVal">—</span>
-     <button class="sb buy" id="buyBox"><div class="p" id="buyPrice">—</div><div class="t">BUY</div></button>
-    </div>
+    <div class="lgname"><span id="lgCoin"></span><span id="lgName">Gold Spot / U.S. Dollar</span><span id="feedDot"></span><span id="feedState">FALLBACK</span></div>
     <button class="indchip" id="indChip"><span>⌄</span><span id="indCount">0</span></button>
    </div>
+   <button class="circlebtn" id="backBtn" aria-label="Back to watchlist">⌄</button>
+   <div id="favBar"></div>
+   <button class="circlebtn" id="undoBtn" aria-label="Undo drawing">↩</button>
    <div id="countdown"></div>
    <button id="gotoRT">→ Real-time</button>
    <div id="status"></div>
-   <div id="tester" class="sheet hidden"></div>
-   <div id="sidepanel" class="sheet hidden"></div>
   </div>
- </div>
- <div id="replaybar"></div>
- <div id="bottombar">
-  <button id="rangeBtn">Date Range&nbsp;⌄</button>
-  <span class="spacer"></span><span id="clock"></span><span>UTC+3</span>
- </div>
+  <div id="replaybar"></div>
+  <div id="chartPills">
+   <button class="pill" id="symPill"><span id="pillCoin"></span><span id="symPillText">XAUUSD</span><span class="tf" id="pillTf">15m</span></button>
+   <div class="pill icons">
+    <button id="drawBtn" aria-label="Drawings"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
+    <button id="hubBtn" aria-label="Analysis hub"><svg viewBox="0 0 24 24"><path d="M4 15l6-6 4 4 6-7"/><path d="M4 21h16"/></svg></button>
+    <button id="moreBtn" aria-label="More">•••<span class="dot"></span></button>
+   </div>
+  </div>
+ </section>
 </div>
+<nav id="bottomNav">
+ <button data-nav="watch" class="sel"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Watchlist</button>
+ <button data-nav="chart"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Chart</button>
+ <button data-nav="brokers"><svg viewBox="0 0 24 24"><path d="M4 15l6-6 4 4 6-7"/><path d="M4 21h16"/></svg>Brokers</button>
+ <button data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Settings</button>
+</nav>
+<div id="tester" class="sheet hidden"></div>
+<div id="sidepanel" class="sheet hidden"></div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <script>
 "use strict";
 /* ============ constants / state ============ */
 const $=id=>document.getElementById(id);
 const MARKETS={
- gold:{name:"Gold",full:"Gold Spot / U.S. Dollar",label:"XAUUSD",derivNew:"frxXAUUSD",derivOld:"frxXAUUSD",oanda:"XAU_USD",dec:3},
- us100:{name:"US100",full:"US 100 Cash Index",label:"US100",derivNew:"OTC_NDX",derivOld:"OTC_NDX",oanda:"NAS100_USD",dec:2},
- spx:{name:"S&P 500",full:"S&P 500 Index",label:"US SP 500",derivNew:"OTC_SPC",derivOld:"OTC_SPC",oanda:"SPX500_USD",dec:2}};
+ gold:{name:"Gold",full:"Gold Spot / U.S. Dollar",label:"XAUUSD",derivNew:"frxXAUUSD",derivOld:"frxXAUUSD",oanda:"XAU_USD",dec:3,wdec:2,section:"Indices",trade:true,icon:"◈",iconBg:"#d9a400"},
+ nasdaq:{name:"US100",full:"US Tech 100 Cash",label:"NASDAQ",derivNew:"OTC_NDX",derivOld:"OTC_NDX",oanda:"NAS100_USD",dec:2,wdec:1,section:"Indices",trade:true,icon:"100",iconBg:"#0891b2"},
+ spx:{name:"S&P 500",full:"S&P 500 Index",label:"SPX",derivNew:"OTC_SPC",derivOld:"OTC_SPC",oanda:"SPX500_USD",dec:2,wdec:2,section:"Indices",trade:true,icon:"500",iconBg:"#c81e2b",delayed:true},
+ eurusd:{name:"EURUSD",full:"Euro / U.S. Dollar",label:"EURUSD",derivNew:"frxEURUSD",derivOld:"frxEURUSD",oanda:"EUR_USD",dec:5,wdec:5,section:"Forex",icon:"€",iconBg:"#1d4ed8"},
+ gbpusd:{name:"GBPUSD",full:"British Pound / U.S. Dollar",label:"GBPUSD",derivNew:"frxGBPUSD",derivOld:"frxGBPUSD",oanda:"GBP_USD",dec:5,wdec:5,section:"Forex",icon:"£",iconBg:"#1e3a8a"},
+ usdjpy:{name:"USDJPY",full:"U.S. Dollar / Japanese Yen",label:"USDJPY",derivNew:"frxUSDJPY",derivOld:"frxUSDJPY",oanda:"USD_JPY",dec:3,wdec:3,section:"Forex",icon:"¥",iconBg:"#b91c1c"},
+ audusd:{name:"AUDUSD",full:"Australian Dollar / U.S. Dollar",label:"AUDUSD",derivNew:"frxAUDUSD",derivOld:"frxAUDUSD",oanda:"AUD_USD",dec:5,wdec:5,section:"Forex",icon:"A$",iconBg:"#0f766e"},
+ usdcad:{name:"USDCAD",full:"U.S. Dollar / Canadian Dollar",label:"USDCAD",derivNew:"frxUSDCAD",derivOld:"frxUSDCAD",oanda:"USD_CAD",dec:5,wdec:5,section:"Forex",icon:"C$",iconBg:"#dc2626"},
+ usdchf:{name:"USDCHF",full:"U.S. Dollar / Swiss Franc",label:"USDCHF",derivNew:"frxUSDCHF",derivOld:"frxUSDCHF",oanda:"USD_CHF",dec:5,wdec:5,section:"Forex",icon:"Fr",iconBg:"#991b1b"},
+ nzdusd:{name:"NZDUSD",full:"New Zealand Dollar / U.S. Dollar",label:"NZDUSD",derivNew:"frxNZDUSD",derivOld:"frxNZDUSD",oanda:"NZD_USD",dec:5,wdec:5,section:"Forex",icon:"NZ$",iconBg:"#111827"},
+ btcusd:{name:"BTCUSD",full:"Bitcoin / U.S. Dollar",label:"BTCUSD",derivNew:"cryBTCUSD",derivOld:"cryBTCUSD",oanda:null,dec:2,wdec:2,section:"Crypto",icon:"₿",iconBg:"#f7931a"},
+ ethusd:{name:"ETHUSD",full:"Ethereum / U.S. Dollar",label:"ETHUSD",derivNew:"cryETHUSD",derivOld:"cryETHUSD",oanda:null,dec:2,wdec:2,section:"Crypto",icon:"Ξ",iconBg:"#627eea"}};
 const TFS={60:"1m",180:"3m",300:"5m",900:"15m",1800:"30m",3600:"1h",14400:"4h",86400:"1D"};
 const TF_WM={60:"1",180:"3",300:"5",900:"15",1800:"30",3600:"60",14400:"240",86400:"D"};
 const OANDA_GRAN={60:"M1",180:"M1",300:"M5",900:"M15",1800:"M30",3600:"H1",14400:"H4",86400:"D"};
@@ -164,7 +239,7 @@ const S={market:"gold",tf:900,feed:"deriv",candles:[],lastTick:0,feedState:"conn
  ind:{ema:false,vwap:false,volume:false,rsi:false,macd:false},
  tool:"cursor",magnet:false,tradeDir:0,drawings:{},tradeLines:{},watch:{},following:true,
  replay:{on:false,idx:0,playing:false,speed:1,timer:null,paper:null,balance:100,trades:[]},
- derivAcct:null,oanda:null,sourceLabel:"Deriv"};
+ derivAcct:null,oanda:null,sourceLabel:"Deriv",chartType:"candles",favorites:["trendline","horizontal","fib","rect"],showFav:false,alerts:[],dayOpen:{},firstTick:{},watchErr:{},view:"watch"};
 try{S.drawings=JSON.parse(localStorage.getItem("tc_drawings")||"{}")}catch(e){}
 try{S.tradeLines=JSON.parse(localStorage.getItem("tc_tradelines")||"{}")}catch(e){}
 try{const _ind=JSON.parse(localStorage.getItem("tc_indicators_v2")||"null");
@@ -175,6 +250,14 @@ const qatarDay=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Qatar",year:"n
 const qatarTime=(t,sec)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",hour:"2-digit",minute:"2-digit",...(sec?{second:"2-digit"}:{}),hour12:false}).format(new Date(t*1000));
 const qatarDateTime=t=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(t*1000));
 function saveDrawings(){localStorage.setItem("tc_drawings",JSON.stringify(S.drawings))}
+try{const _f=JSON.parse(localStorage.getItem("tc_favorites")||"null");if(Array.isArray(_f))S.favorites=_f}catch(e){}
+try{S.showFav=localStorage.getItem("tc_showfav")==="1"}catch(e){}
+try{const _a=JSON.parse(localStorage.getItem("tc_alerts")||"[]");if(Array.isArray(_a))S.alerts=_a}catch(e){}
+function saveFavorites(){try{localStorage.setItem("tc_favorites",JSON.stringify(S.favorites));localStorage.setItem("tc_showfav",S.showFav?"1":"0")}catch(e){}}
+function saveAlerts(){try{localStorage.setItem("tc_alerts",JSON.stringify(S.alerts))}catch(e){}}
+function coinHtml(m){return `<span class="coin" style="background:${m.iconBg}">${m.icon}</span>`}
+function qatarMidnightEpoch(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Qatar",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const[y,mo,d]=p.split("-").map(Number);return Date.UTC(y,mo-1,d)/1000-3*3600}
 function saveTradeLines(){localStorage.setItem("tc_tradelines",JSON.stringify(S.tradeLines))}
 
 /* ============ indicator math (pure, node-testable) ============ */
@@ -258,7 +341,7 @@ function runBacktest(c,strategy,o){
   avgR:trades.length?trades.reduce((a,t)=>a+t.r,0)/trades.length:0,
   totalR:trades.reduce((a,t)=>a+t.r,0)}}
 
-/* ============ chart settings (TradingView-style, persisted) ============ */
+/* ============ chart settings (persisted) ============ */
 const CS_DEFAULTS={up:"#ffffff",down:"#434651",wickSame:false,wickUp:"#131722",wickDown:"#131722",
  border:true,borderUp:"#131722",borderDown:"#131722",priceLine:true,lastValue:true,
  bg:"#ffffff",gridV:false,gridH:false,gridColor:"#e0e3eb",crosshair:"#9598a1",
@@ -293,7 +376,7 @@ function saveChartSettings(){try{localStorage.setItem("tc_chart_settings_v2",JSO
 function isLightBg(){const n=parseInt(CS.bg.slice(1),16);
  return(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))>150}
 function updateWatermark(){const w=$("watermark");if(!w)return;
- w.textContent=MARKETS[S.market].label+", "+(TF_WM[S.tf]||"");
+ w.innerHTML=`<div class="wmTf">${TF_WM[S.tf]||""}</div><div class="wmName">${MARKETS[S.market].full}</div>`;
  w.style.display=CS.watermark?"flex":"none";
  w.style.color=isLightBg()?"#eef0f4":hexToRgba(CS.scaleText,0.09)}
 function applyChartSettings(volColors){
@@ -303,11 +386,12 @@ function applyChartSettings(volColors){
   crosshair:{vertLine:{color:CS.crosshair},horzLine:{color:CS.crosshair}},
   rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor},
   timeScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor}});
- candleSeries.applyOptions({upColor:CS.up,downColor:CS.down,
+ if(S.chartType==="candles"||S.chartType==="hollow")candleSeries.applyOptions({upColor:S.chartType==="hollow"?CS.bg:CS.up,downColor:CS.down,
   priceLineStyle:LightweightCharts.LineStyle.Dotted,priceLineColor:"#b2b5be",priceLineWidth:1,
   wickUpColor:CS.wickSame?CS.up:CS.wickUp,wickDownColor:CS.wickSame?CS.down:CS.wickDown,
   borderVisible:CS.border,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
   priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+ else candleSeries.applyOptions({priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
  emaSeries.applyOptions({color:CS.ema});
  vwapSeries.applyOptions({color:CS.vwap});
  const light=isLightBg(),root=document.documentElement.style;
@@ -316,6 +400,8 @@ function applyChartSettings(volColors){
  root.setProperty("--border",light?"#e0e3eb":"#2a2e39");
  root.setProperty("--text",light?"#131722":"#d1d4dc");
  root.setProperty("--muted",light?"#787b86":"#787b86");
+ root.setProperty("--card",light?"#f0f3fa":"#2a2e39");
+ root.setProperty("--hair",light?"#e6e8ee":"#2a2e39");
  $("legend").style.display=CS.legend?"block":"none";
  updateWatermark();
  if(volColors&&volSeries&&visibleCandles().length)
@@ -337,11 +423,23 @@ const chart=LightweightCharts.createChart($("chart"),{
  localization:{timeFormatter:t=>qatarDateTime(t)+" Qatar"},
  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
-const candleSeries=chart.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
+let candleSeries=chart.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
  priceLineStyle:LightweightCharts.LineStyle.Dotted,priceLineColor:"#b2b5be",priceLineWidth:1,
  borderVisible:CS.border,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
  wickUpColor:CS.wickSame?CS.up:CS.wickUp,wickDownColor:CS.wickSame?CS.down:CS.wickDown,
  priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+function mainData(c){return(S.chartType==="line"||S.chartType==="area")?c.map(b=>({time:b.time,value:b.close})):c}
+function mainUpdate(b){candleSeries.update((S.chartType==="line"||S.chartType==="area")?{time:b.time,value:b.close}:b)}
+function setChartType(t){if(t===S.chartType){closeSheets();return}
+ const old=candleSeries;priceLines=[];
+ if(t==="line")candleSeries=chart.addLineSeries({color:CS.scaleText,lineWidth:2,priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+ else if(t==="area")candleSeries=chart.addAreaSeries({lineColor:"#2962ff",topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+ else candleSeries=chart.addCandlestickSeries({upColor:t==="hollow"?CS.bg:CS.up,downColor:CS.down,
+  priceLineStyle:LightweightCharts.LineStyle.Dotted,priceLineColor:"#b2b5be",priceLineWidth:1,
+  borderVisible:true,borderUpColor:CS.borderUp,borderDownColor:CS.borderDown,
+  wickUpColor:CS.wickSame?CS.up:CS.wickUp,wickDownColor:CS.wickSame?CS.down:CS.wickDown,
+  priceLineVisible:CS.priceLine,lastValueVisible:CS.lastValue});
+ chart.removeSeries(old);S.chartType=t;applyPriceFormat();setSeriesData();closeSheets()}
 const emaSeries=chart.addLineSeries({color:CS.ema,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 const vwapSeries=chart.addLineSeries({color:CS.vwap,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 function applyPriceFormat(){const d=MARKETS[S.market].dec,mv=Math.pow(10,-d);
@@ -353,7 +451,7 @@ let volSeries=null,rsiSeries=null,macdSeries=null,macdSig=null,macdHist=null,pri
 function visibleCandles(){return S.replay.on?S.candles.slice(0,S.replay.idx+1):S.candles}
 function setSeriesData(){
  const c=visibleCandles();if(!c.length)return;
- candleSeries.setData(c);
+ candleSeries.setData(mainData(c));
  const closes=c.map(b=>b.close);
  emaSeries.setData(S.ind.ema?emaArr(closes,9).map((v,i)=>({time:c[i].time,value:v})):[]);
  if(S.ind.vwap){const vw=vwapArr(c),data=[];let day=null;
@@ -383,7 +481,7 @@ function setSeriesData(){
  drawTradeLines();updateLegend(c[c.length-1]);drawOverlay();
 }
 function updateForming(b){ // tick path: series.update ONLY, never setData/range reset
- candleSeries.update(b);
+ mainUpdate(b);
  const c=S.candles;if(c.length<2)return;
  const closes=c.map(x=>x.close);
  if(S.ind.ema)emaSeries.update({time:b.time,value:emaArr(closes.slice(-60),9).pop()});
@@ -395,26 +493,15 @@ function updateForming(b){ // tick path: series.update ONLY, never setData/range
 }
 function fmtSup(v,d){if(v==null||!isFinite(v))return"—";
  const s=fmt(v,d);return s.slice(0,-1)+"<sup>"+s.slice(-1)+"</sup>"}
-function updateLegend(b){if(!b)return;const m=MARKETS[S.market];
- const c=visibleCandles();
- const day=qatarDay(b.time);
- const dayOpen=(c.find(x=>qatarDay(x.time)===day)||c[0]||b).open;
- const chgAmt=b.close-dayOpen,chg=dayOpen?chgAmt/dayOpen*100:0;
+function updateLegend(b){const m=MARKETS[S.market];
  $("lgName").textContent=m.full;
- $("lgCoin").textContent=S.market==="gold"?"◈":"$";
- $("lgPrice").textContent=fmt(b.close,m.dec);
- $("lgChg").textContent=(chgAmt<0?"−":"+")+fmt(Math.abs(chgAmt),m.dec)+
-  " ("+(chg<0?"−":"+")+Math.abs(chg).toFixed(2)+"%)";
- const w=S.watch[S.market]||{};
- const bid=w.bid!=null?w.bid:b.close,ask=w.ask!=null?w.ask:b.close;
- $("sellPrice").innerHTML=fmtSup(bid,m.dec);
- $("buyPrice").innerHTML=fmtSup(ask,m.dec);
- $("spreadVal").textContent=w.bid!=null&&w.ask!=null?
-  fmt((ask-bid)*Math.pow(10,m.dec-1),1):"—";
+ $("lgCoin").innerHTML=coinHtml(m);
+ $("pillCoin").innerHTML=coinHtml(m);
+ $("symPillText").textContent=m.label;
+ $("pillTf").textContent=TFS[S.tf];
  $("indCount").textContent=Object.values(S.ind).filter(Boolean).length;
-  `O ${fmt(b.open,m.dec)} H ${fmt(b.high,m.dec)} L ${fmt(b.low,m.dec)} C ${fmt(b.close,m.dec)}`+
-  (ema!=null?`<br><span style="color:${CS.ema}">EMA 9 ${fmt(ema,m.dec)}</span>`:"")+
-  (vw!=null?` <span style="color:${CS.vwap}">VWAP ${fmt(vw,m.dec)}</span>`:"");
+ const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
+ if(!b)return;
  const cd=$("countdown"),y=candleSeries.priceToCoordinate(b.close);
  if(y!=null&&CS.lastValue){cd.style.display="block";cd.style.top=(y+9)+"px"}
  else cd.style.display="none";
@@ -425,86 +512,146 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
  const n=visibleCandles().length;S.following=r.to>=n-2;
  $("gotoRT").style.display=S.following?"none":"block";drawOverlay()});
 $("gotoRT").onclick=()=>{chart.timeScale().scrollToRealTime();S.following=true;$("gotoRT").style.display="none"};
-new ResizeObserver(()=>{const w=$("chartwrap");chart.resize(w.clientWidth,w.clientHeight);sizeOverlay()}).observe($("chartwrap"));
+new ResizeObserver(()=>{const w=$("chartwrap");if(w.clientWidth>0&&w.clientHeight>0){chart.resize(w.clientWidth,w.clientHeight);sizeOverlay()}}).observe($("chartwrap"));
 
 /* ============ drawings overlay ============ */
 const ICO={
- cursor:'<path d="M12 3v18M3 12h18M12 3l-2.5 3M12 3l2.5 3M12 21l-2.5-3M12 21l2.5-3M3 12l3-2.5M3 12l3 2.5M21 12l-3-2.5M21 12l-3 2.5"/>',
+ cursor:'<path d="M12 3v18M3 12h18"/>',
+ crossline:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/>',
  trendline:'<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5L17.5 6.5"/>',
- horizontal:'<path d="M3 12h18"/><circle cx="19" cy="12" r="2"/>',
+ horizontal:'<path d="M3 12h13"/><circle cx="19" cy="12" r="2"/>',
+ hray:'<circle cx="5" cy="12" r="2"/><path d="M7 12h14"/>',
  ray:'<circle cx="5" cy="19" r="2"/><path d="M6.5 17.5L20 4M14 4h6v6"/>',
+ vertical:'<path d="M12 3v13"/><circle cx="12" cy="19" r="2"/>',
+ channel:'<circle cx="5" cy="18" r="2"/><circle cx="17" cy="6" r="2"/><path d="M6 16L16 7M9 21L21 9"/>',
  fib:'<path d="M4 5h16M4 10h16M4 15h16M4 20h16"/><circle cx="18" cy="5" r="1.6"/><circle cx="18" cy="15" r="1.6"/>',
- rect:'<rect x="4" y="6" width="16" height="12"/><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="6" r="1.6"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="18" r="1.6"/>',
+ gann:'<rect x="4" y="4" width="16" height="16"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',
+ fibext:'<circle cx="5" cy="5" r="2"/><path d="M7 6l8 5M4 14h16M4 18h16M4 22h16"/>',
+ longpos:'<path d="M4 8h16M4 16h16"/><path d="M12 16V8M9 11l3-3 3 3"/>',
+ shortpos:'<path d="M4 8h16M4 16h16"/><path d="M12 8v8M9 13l3 3 3-3"/>',
+ pricerange:'<path d="M6 4h12M6 20h12M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3"/>',
+ rect:'<rect x="5" y="6" width="14" height="12"/><circle cx="5" cy="6" r="1.6"/><circle cx="19" cy="6" r="1.6"/><circle cx="5" cy="18" r="1.6"/><circle cx="19" cy="18" r="1.6"/>',
+ brush:'<path d="M4 20c6 0 4-6 8-6s2-6 8-6"/><circle cx="20" cy="8" r="1.6"/>',
+ path:'<circle cx="5" cy="18" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5L10.5 11M13.5 8L17.5 6"/>',
  measure:'<path d="M3 17L17 3l4 4L7 21l-4-4z"/><path d="M8 16l2 2M11 13l2 2M14 10l2 2"/>',
  text:'<path d="M5 5h14M12 5v14"/>',
  magnet:'<path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M6 3h4v5H6zM14 3h4v5h-4z"/>',
- trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
- star:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/>'};
-const TOOLS=[["cursor","Cursor"],["trendline","Trendline"],["horizontal","Horizontal line"],
- ["ray","Ray"],["fib","Fibonacci"],["rect","Rectangle"],["measure","Measure"],["text","Text"]];
-const BAR_TOOLS=[["cursor","Cursor"],["trendline","Trendline"],["horizontal","Horizontal line"],
- ["fib","Fibonacci"],["rect","Rectangle"],["text","Text"],["measure","Measure"]];
-let pendingPoint=null;
-function buildDrawbar(){const bar=$("drawbar");bar.innerHTML="";
- for(const[id,tip]of BAR_TOOLS){const b=document.createElement("button");
-  b.innerHTML=`<svg viewBox="0 0 24 24">${ICO[id]}</svg>`;b.title=tip;b.setAttribute("aria-label",tip);
-  b.className=S.tool===id?"active":"";b.onclick=()=>setTool(id);bar.appendChild(b)}
- const sep=document.createElement("div");sep.className="sep";bar.appendChild(sep);
- const mag=document.createElement("button");
- mag.innerHTML=`<svg viewBox="0 0 24 24">${ICO.magnet}</svg>`;mag.title="Magnet (snap to OHLC)";
- mag.className=S.magnet?"active":"";
- mag.onclick=()=>{S.magnet=!S.magnet;buildDrawbar()};bar.appendChild(mag);
- const del=document.createElement("button");
- del.innerHTML=`<svg viewBox="0 0 24 24">${ICO.trash}</svg>`;del.title="Clear drawings";
- del.onclick=()=>{S.drawings[S.market]=[];saveDrawings();drawOverlay()};bar.appendChild(del);
- const grow=document.createElement("div");grow.className="grow";bar.appendChild(grow);
- const star=document.createElement("button");
- star.innerHTML=`<svg viewBox="0 0 24 24">${ICO.star}</svg>`;star.title="Chart settings";
- star.onclick=openChartSettings;bar.appendChild(star)}
-function setTool(id){S.tool=id;pendingPoint=null;
- $("overlay").className=id==="cursor"?"":"drawing";buildDrawbar();closeSheets()}
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'};
+const TOOL_CATS=[
+ ["Trend tools",[["crossline","Crossline",1],["hray","Horizontal ray",1],["horizontal","Horizontal line",1],["trendline","Trendline",2],["channel","Parallel channel",3],["vertical","Vertical line",1]]],
+ ["Gann and fibonacci",[["gann","Gann box",2],["fibext","Trend-based fib extension",3],["fib","Fib retracement",2]]],
+ ["Forecasting and measurement",[["longpos","Long position",3],["shortpos","Short position",3],["pricerange","Price range",2],["measure","Measure",2]]],
+ ["Geometric shapes",[["rect","Rectangle",2],["brush","Brush",0],["path","Path",0],["text","Text",1]]],
+ ["Tools",[["cursor","Cursor",0],["magnet","Magnet",0],["trash","Clear drawings",0]]]];
+const TOOLS=TOOL_CATS.flatMap(c=>c[1].map(t=>[t[0],t[1]]));
+const TOOL_PTS={};TOOL_CATS.forEach(c=>c[1].forEach(t=>TOOL_PTS[t[0]]=t[2]));
+let pendingPoints=[],brushPts=null;
+function buildDrawbar(){const bar=$("favBar");if(!bar)return;
+ bar.style.display=S.showFav?"flex":"none";
+ bar.innerHTML=S.favorites.map(id=>{const t=TOOLS.find(x=>x[0]===id);if(!t)return"";
+  return `<button class="${S.tool===id?"active":""}" title="${t[1]}" aria-label="${t[1]}" onclick="setTool('${id}')"><svg viewBox="0 0 24 24">${ICO[id]||ICO.cursor}</svg></button>`}).join("")}
+function setTool(id){
+ if(id==="magnet"){S.magnet=!S.magnet;closeSheets();showStatus(`<b>Magnet ${S.magnet?"on":"off"}</b><div class="note">Snap to candle OHLC ${S.magnet?"enabled":"disabled"}.</div>`);setTimeout(()=>showStatus(null),1800);return}
+ if(id==="trash"){S.drawings[S.market]=[];saveDrawings();drawOverlay();closeSheets();return}
+ S.tool=id;pendingPoints=[];brushPts=null;
+ $("overlay").className=id==="cursor"?"":"drawing";buildDrawbar();closeSheets();
+ if(id!=="cursor")showView("chart")}
 function sizeOverlay(){const w=$("chartwrap"),o=$("overlay");
  o.width=w.clientWidth*devicePixelRatio;o.height=w.clientHeight*devicePixelRatio;
  o.style.width=w.clientWidth+"px";o.style.height=w.clientHeight+"px";drawOverlay()}
 function xy(p){return{x:chart.timeScale().timeToCoordinate(p.time),y:candleSeries.priceToCoordinate(p.price)}}
 function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)return;
  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
- ctx.clearRect(0,0,o.width,o.height);ctx.lineWidth=1;ctx.font="11px sans-serif";
+ ctx.clearRect(0,0,o.width,o.height);ctx.lineWidth=1.2;ctx.font="11px sans-serif";
+ const W=o.width/devicePixelRatio,H=o.height/devicePixelRatio,dec=MARKETS[S.market].dec;
+ const line=(x1,y1,x2,y2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
  for(const d of(S.drawings[S.market]||[])){
   ctx.strokeStyle="#2962ff";ctx.fillStyle=isLightBg()?"#131722":"#d1d4dc";
-  if(d.type==="horizontal"){const y=candleSeries.priceToCoordinate(d.p1.price);if(y==null)continue;
-   ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(o.width/devicePixelRatio,y);ctx.stroke();
-   ctx.fillText(fmt(d.p1.price),6,y-3);continue}
-  const a=xy(d.p1),b=xy(d.p2);if(a.x==null||a.y==null)continue;
-  if(d.type==="text"){ctx.fillText(d.text||"",a.x,a.y);continue}
-  if(b.x==null||b.y==null)continue;
-  if(d.type==="trendline"||d.type==="measure"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-   if(d.type==="measure"){const dp=d.p2.price-d.p1.price;
-    ctx.fillText(`${dp>=0?"+":""}${fmt(dp)} (${(dp/d.p1.price*100).toFixed(2)}%)`,b.x+4,b.y)}}
+  const pts=(d.pts||[d.p1,d.p2]).filter(Boolean);
+  if(d.type==="horizontal"||d.type==="hray"){const y=candleSeries.priceToCoordinate(pts[0].price);if(y==null)continue;
+   const x0=d.type==="hray"?(xy(pts[0]).x||0):0;line(x0,y,W,y);
+   ctx.fillText(fmt(pts[0].price,dec),Math.max(6,x0+4),y-3);continue}
+  if(d.type==="vertical"){const x=chart.timeScale().timeToCoordinate(pts[0].time);if(x==null)continue;
+   line(x,0,x,H);continue}
+  if(d.type==="crossline"){const a=xy(pts[0]);if(a.x==null||a.y==null)continue;
+   line(0,a.y,W,a.y);line(a.x,0,a.x,H);ctx.fillText(fmt(pts[0].price,dec),6,a.y-3);continue}
+  if(d.type==="text"){const a=xy(pts[0]);if(a.x!=null&&a.y!=null)ctx.fillText(d.text||"",a.x,a.y);continue}
+  if(d.type==="brush"||d.type==="path"){ctx.beginPath();let started=false;
+   for(const p of pts){const a=xy(p);if(a.x==null||a.y==null){started=false;continue}
+    started?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y);started=true}ctx.stroke();continue}
+  if(pts.length<2)continue;
+  const a=xy(pts[0]),b=xy(pts[1]);if(a.x==null||a.y==null||b.x==null||b.y==null)continue;
+  if(d.type==="trendline"||d.type==="measure"||d.type==="pricerange"){
+   line(a.x,a.y,b.x,b.y);
+   if(d.type!=="trendline"){const dp=pts[1].price-pts[0].price;
+    ctx.fillText(`${dp>=0?"+":""}${fmt(dp,dec)} (${(dp/pts[0].price*100).toFixed(2)}%)`,b.x+4,b.y)}}
   else if(d.type==="ray"){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
-   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x+dx/L*4000,a.y+dy/L*4000);ctx.stroke()}
-  else if(d.type==="rect"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
-   ctx.fillStyle="rgba(41,98,255,.12)";ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y)}
-  else if(d.type==="fib"){for(const f of[0,.236,.382,.5,.618,.786,1]){
-    const price=d.p1.price+(d.p2.price-d.p1.price)*f,y=candleSeries.priceToCoordinate(price);
-    if(y==null)continue;ctx.beginPath();ctx.moveTo(Math.min(a.x,b.x),y);ctx.lineTo(Math.max(a.x,b.x),y);ctx.stroke();
-    ctx.fillText(f+" "+fmt(price),Math.max(a.x,b.x)+4,y+3)}}}}
-$("overlay").addEventListener("pointerdown",e=>{if(S.tool==="cursor")return;
- const r=$("overlay").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+   line(a.x,a.y,a.x+dx/L*4000,a.y+dy/L*4000)}
+  else if(d.type==="channel"&&pts[2]){const c=xy(pts[2]);if(c.x==null||c.y==null)continue;
+   line(a.x,a.y,b.x,b.y);line(c.x,c.y,c.x+(b.x-a.x),c.y+(b.y-a.y));line(a.x,a.y,c.x,c.y)}
+  else if(d.type==="rect"||d.type==="gann"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
+   ctx.fillStyle="rgba(41,98,255,.10)";ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
+   if(d.type==="gann"){ctx.strokeStyle="rgba(41,98,255,.55)";
+    for(let i=1;i<4;i++){line(a.x+(b.x-a.x)*i/4,a.y,a.x+(b.x-a.x)*i/4,b.y);
+     line(a.x,a.y+(b.y-a.y)*i/4,b.x,a.y+(b.y-a.y)*i/4)}}}
+  else if(d.type==="fib"||d.type==="fibext"){
+   const base=d.type==="fib"?pts[0].price:pts[2]?pts[2].price:pts[0].price;
+   const span=pts[1].price-pts[0].price;
+   for(const f of[0,.236,.382,.5,.618,.786,1]){
+    const price=d.type==="fib"?pts[0].price+span*f:base+span*f;
+    const y=candleSeries.priceToCoordinate(price);if(y==null)continue;
+    line(Math.min(a.x,b.x),y,Math.max(a.x,b.x),y);
+    ctx.fillText(f+" "+fmt(price,dec),Math.max(a.x,b.x)+4,y+3)}}
+  else if(d.type==="longpos"||d.type==="shortpos"){
+   const entry=pts[0],sl=pts[1],tp=pts[2]||pts[1];
+   const x1=a.x,x2=Math.min(W,a.x+170);
+   const yE=candleSeries.priceToCoordinate(entry.price),
+         yS=candleSeries.priceToCoordinate(sl.price),
+         yT=candleSeries.priceToCoordinate(tp.price);
+   if(yE==null||yS==null||yT==null)continue;
+   ctx.fillStyle="rgba(8,153,129,.16)";ctx.fillRect(x1,Math.min(yE,yT),x2-x1,Math.abs(yT-yE));
+   ctx.fillStyle="rgba(242,54,69,.16)";ctx.fillRect(x1,Math.min(yE,yS),x2-x1,Math.abs(yS-yE));
+   ctx.strokeStyle="#2962ff";line(x1,yE,x2,yE);
+   const risk=Math.abs(entry.price-sl.price),rr=risk?Math.abs(tp.price-entry.price)/risk:0;
+   ctx.fillStyle=isLightBg()?"#131722":"#d1d4dc";
+   ctx.fillText(`${d.type==="longpos"?"Long":"Short"}  Entry ${fmt(entry.price,dec)}  SL ${fmt(sl.price,dec)}  TP ${fmt(tp.price,dec)}  R:R 1:${rr.toFixed(2)}`,x1+4,Math.min(yE,yT,yS)-5)}
+ }
+ const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
+}
+function overlayPoint(e){const r=$("overlay").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const time=chart.timeScale().coordinateToTime(x);let price=candleSeries.coordinateToPrice(y);
- if(time==null||price==null)return;
+ if(time==null||price==null)return null;
  if(S.magnet&&S.candles.length){let best=null,bd=1e18;
-  for(const c of S.candles){const dt=Math.abs(c.time-time);
-   if(dt<bd){bd=dt;best=c}}
+  for(const c of S.candles){const dt=Math.abs(c.time-time);if(dt<bd){bd=dt;best=c}}
   if(best)price=[best.open,best.high,best.low,best.close]
    .reduce((a,v)=>Math.abs(v-price)<Math.abs(a-price)?v:a,best.close)}
- const p={time,price};
+ return{time,price}}
+$("overlay").addEventListener("pointerdown",e=>{if(S.tool==="cursor")return;
+ const p=overlayPoint(e);if(!p)return;
  const list=S.drawings[S.market]=S.drawings[S.market]||[];
- if(S.tool==="horizontal"){list.push({type:"horizontal",p1:p})}
- else if(S.tool==="text"){const t=prompt("Text:");if(t)list.push({type:"text",p1:p,text:t})}
- else if(!pendingPoint){pendingPoint=p;return}
- else{list.push({type:S.tool,p1:pendingPoint,p2:p});pendingPoint=null}
- saveDrawings();drawOverlay()});
+ if(S.tool==="brush"||S.tool==="path"){brushPts=[p];
+  if(S.tool==="path")list.push({type:"path",pts:brushPts});
+  return}
+ if(S.tool==="text"){const t=prompt("Text:");if(t)list.push({type:"text",pts:[p],text:t});
+  saveDrawings();drawOverlay();return}
+ pendingPoints.push(p);
+ const need=TOOL_PTS[S.tool]||2;
+ if(pendingPoints.length>=need){
+  list.push({type:S.tool,pts:pendingPoints.slice()});pendingPoints=[];
+  saveDrawings();drawOverlay()}
+ else showStatus(`<b>${(TOOLS.find(t=>t[0]===S.tool)||[])[1]||S.tool}</b><div class="note">Tap ${need-pendingPoints.length} more point${need-pendingPoints.length>1?"s":""}${S.tool==="longpos"||S.tool==="shortpos"?" (entry, stop loss, take profit)":S.tool==="channel"?" (line start, line end, offset)":""}.</div>`);
+});
+$("overlay").addEventListener("pointermove",e=>{
+ if(!brushPts||(S.tool!=="brush"&&S.tool!=="path"))return;
+ const p=overlayPoint(e);if(!p)return;
+ const last=brushPts[brushPts.length-1];
+ if(Math.abs(p.time-last.time)>=1||Math.abs(p.price-last.price)>0)brushPts.push(p);
+ if(S.tool==="brush"){const list=S.drawings[S.market]=S.drawings[S.market]||[];
+  if(list.length&&list[list.length-1].type==="brush"&&list[list.length-1].pts===brushPts){}
+  else list.push({type:"brush",pts:brushPts})}
+ drawOverlay()});
+$("overlay").addEventListener("pointerup",()=>{
+ if(brushPts){brushPts=null;saveDrawings();drawOverlay()}});
 function drawTradeLines(){priceLines.forEach(l=>candleSeries.removePriceLine(l));priceLines=[];
  const t=S.tradeLines[S.market];if(!t)return;
  const mk=(price,color,title)=>{if(price>0)priceLines.push(candleSeries.createPriceLine(
@@ -513,15 +660,14 @@ function drawTradeLines(){priceLines.forEach(l=>candleSeries.removePriceLine(l))
 
 /* ============ feed status ============ */
 function setBadge(){const dot=$("feedDot"),st=$("feedState"),feed=S.feed==="oanda"?"OANDA":"Deriv";
+ if(!dot)return;
  if(S.feedState==="live"){dot.className="live";st.style.display="none";
-  $("symPill").title="LIVE · "+feed+(S.lastTick?" · "+Math.max(0,Math.round(Date.now()/1000-S.lastTick))+"s":"")}
- else if(S.feedState==="connecting"){dot.className="";st.style.display="none";
-  $("symPill").title="Connecting to "+feed}
- else{dot.className="";st.style.display="block";st.textContent="FALLBACK";
-  $("symPill").title="FALLBACK · disconnected"}}
+  dot.title="LIVE · "+feed+(S.lastTick?" · "+Math.max(0,Math.round(Date.now()/1000-S.lastTick))+"s":"")}
+ else if(S.feedState==="connecting"){dot.className="";st.style.display="none";dot.title="Connecting to "+feed}
+ else{dot.className="";st.style.display="inline";st.textContent="FALLBACK";dot.title="FALLBACK · disconnected"}}
 function showStatus(html){const s=$("status");if(!html){s.style.display="none";return}
  s.innerHTML=html;s.style.display="block"}
-function onTick(price,vol){S.lastTick=Date.now()/1000;S.feedState="live";setBadge();showStatus(null);
+function onTick(price,vol){S.lastTick=Date.now()/1000;S.feedState="live";setBadge();showStatus(null);checkAlerts(S.market,price);
  if(S.replay.on)return;
  const now=Math.floor(Date.now()/1000),bucket=now-(now%S.tf);let c=S.candles,last=c[c.length-1];
  if(!last||bucket>last.time){last={time:bucket,open:price,high:price,low:price,close:price,volume:vol||0};
@@ -541,7 +687,7 @@ const DERIV_EPS=[{url:"wss://api.derivws.com/trading/v1/options/ws/public",key:"
  {url:"wss://ws.derivws.com/websockets/v3?app_id=1089",key:"derivOld"}];
 function derivSend(obj,cb){if(!derivWS||derivWS.readyState!==1)return;
  const id=reqSeq++;obj.req_id=id;if(cb)reqMap[id]=cb;derivWS.send(JSON.stringify(obj))}
-function connectDerivFeed(){if(S.feed!=="deriv")return;
+function connectDerivFeed(force){if(S.feed!=="deriv"&&!force)return;
  clearTimeout(derivRetry);S.feedState="connecting";setBadge();
  const ep=DERIV_EPS[derivEndpoint%2];let promoted=false,failed=false;
  const failOnce=err=>{if(failed||promoted)return;failed=true;clearTimeout(deadline);
@@ -551,20 +697,31 @@ function connectDerivFeed(){if(S.feed!=="deriv")return;
  derivWS.onopen=()=>{const sym=MARKETS[S.market][ep.key];
   derivSend({ticks_history:sym,adjust_start_time:1,count:1000,end:"latest",start:1,
    style:"candles",granularity:S.tf},d=>{
-   if(d.error){failOnce((d.error.code||"error")+": "+(d.error.message||""));return}
+   if(d.error){S.watchErr[S.market]=d.error.message||d.error.code||"unavailable";renderWatch();
+    if(/invalid|not found|symbol/i.test((d.error.code||"")+" "+(d.error.message||""))){
+     S.feedState="fallback";setBadge();clearTimeout(deadline);
+     showStatus(`<b>${MARKETS[S.market].label} unavailable</b><div class="note">Deriv rejected this symbol (${d.error.message||d.error.code}). No fake data is shown — pick another symbol.</div>`);
+     subscribeDerivTicks(ep);return}
+    failOnce((d.error.code||"error")+": "+(d.error.message||""));return}
    if(d.candles&&d.candles.length){promoted=true;clearTimeout(deadline);
     S.feedState="live";S.lastTick=Date.now()/1000;setBadge();showStatus(null);
     setCandles(d.candles.map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:0})),"Deriv");
     subscribeDerivTicks(ep)}})};
  derivWS.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(err){return}
   if(d.req_id&&reqMap[d.req_id]){const cb=reqMap[d.req_id];delete reqMap[d.req_id];cb(d);return}
+  if(d.error&&d.echo_req&&d.echo_req.ticks){
+   for(const k in MARKETS)if(MARKETS[k][ep.key]===d.echo_req.ticks){
+    S.watchErr[k]=d.error.message||d.error.code||"unavailable";renderWatch()}return}
   if(d.msg_type==="tick"&&d.tick){const sym=d.tick.symbol;
    for(const k in MARKETS)if(MARKETS[k][ep.key]===sym){
+    if(S.firstTick[k]==null)S.firstTick[k]=+d.tick.quote;
+    delete S.watchErr[k];
     S.watch[k]={price:+d.tick.quote,time:d.tick.epoch,
      bid:d.tick.bid!=null?+d.tick.bid:null,ask:d.tick.ask!=null?+d.tick.ask:null};renderWatch();
-    if(k===S.market)onTick(+d.tick.quote)}}
+    checkAlerts(k,+d.tick.quote);
+    if(k===S.market&&(S.feed==="deriv"||!MARKETS[k].oanda))onTick(+d.tick.quote)}}
   if(d.msg_type==="ohlc"&&d.ohlc){const o=d.ohlc;
-   if((o.symbol||o.underlying_symbol)===MARKETS[S.market][ep.key]&&+o.granularity===S.tf&&!S.replay.on){
+   if((S.feed==="deriv"||!MARKETS[S.market].oanda)&&(o.symbol||o.underlying_symbol)===MARKETS[S.market][ep.key]&&+o.granularity===S.tf&&!S.replay.on){
     const b={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close,volume:0};
     const c=S.candles,last=c[c.length-1];
     if(last&&last.time===b.time)Object.assign(last,b);else if(!last||b.time>last.time)c.push(b);
@@ -575,7 +732,17 @@ function connectDerivFeed(){if(S.feed!=="deriv")return;
 function subscribeDerivTicks(ep){for(const k in MARKETS)
  derivSend({ticks:MARKETS[k][ep.key],subscribe:1});
  derivSend({ticks_history:MARKETS[S.market][ep.key],end:"latest",count:1,style:"candles",
-  granularity:S.tf,subscribe:1})}
+  granularity:S.tf,subscribe:1});
+ fetchDayOpens(ep)}
+function fetchDayOpens(ep){const midnight=qatarMidnightEpoch();
+ for(const k in MARKETS){
+  if(S.dayOpen[k]&&S.dayOpen[k].day===midnight)continue;
+  derivSend({ticks_history:MARKETS[k][ep.key],adjust_start_time:1,count:30,end:"latest",start:1,
+   style:"candles",granularity:3600},d=>{
+   if(d.candles&&d.candles.length){
+    const day=d.candles.filter(x=>x.epoch>=midnight);
+    const first=day.length?day[0]:d.candles[d.candles.length-1];
+    S.dayOpen[k]={day:midnight,open:+first.open};renderWatch()}})}}
 function derivFail(err){derivEndpoint++;S.feedState="fallback";setBadge();
  showStatus(`<b>Feed disconnected</b><div class="note">Couldn't reach Deriv's live stream from this browser`+
   (err?` (${err})`:"")+`. No fake data is shown. Retrying automatically…</div><button onclick="connectDerivFeed()">Retry now</button>`);
@@ -592,10 +759,13 @@ async function oandaFetch(path,cfg){const h=oandaHosts(cfg.env);
  if(!r.ok)throw new Error("OANDA "+r.status);return r.json()}
 async function connectOandaFeed(){const cfg=oandaCfg();
  if(!cfg){S.feedState="fallback";setBadge();
-  showStatus(`<b>OANDA not connected</b><div class="note">Open + → Connect OANDA and paste your free practice token. Until then no OANDA candles can load.</div>`);
+  showStatus(`<b>OANDA not connected</b><div class="note">Open Brokers → OANDA and paste your free practice token. Until then no OANDA candles can load.</div>`);
   return}
  S.feedState="connecting";setBadge();
- try{const inst=MARKETS[S.market].oanda;
+ const inst0=MARKETS[S.market].oanda;
+ if(!inst0){showStatus(`<b>OANDA has no ${MARKETS[S.market].label}</b><div class="note">This symbol is not an OANDA instrument — showing the Deriv feed for it instead. OANDA stays selected for symbols it supports.</div>`);
+  connectDerivFeed(true);return}
+ try{const inst=inst0;
   const d=await oandaFetch(`/v3/instruments/${inst}/candles?granularity=${OANDA_GRAN[S.tf]}&count=5000&price=M`,cfg);
   let list=d.candles.map(x=>({time:Math.floor(Date.parse(x.time)/1000),
    open:+x.mid.o,high:+x.mid.h,low:+x.mid.l,close:+x.mid.c,volume:x.volume||0}));
@@ -613,7 +783,7 @@ async function connectOandaFeed(){const cfg=oandaCfg();
    `API is unavailable for OANDA Global Markets/TMS divisions.</div>`)}}
 async function oandaStream(cfg){if(oandaAbort)oandaAbort.abort();
  oandaAbort=new AbortController();const h=oandaHosts(cfg.env);
- const insts=Object.values(MARKETS).map(m=>m.oanda).join(",");
+ const insts=Object.values(MARKETS).map(m=>m.oanda).filter(Boolean).join(",");
  try{const r=await fetch(`${h.stream}/v3/accounts/${cfg.account}/pricing/stream?instruments=${insts}`,
    {headers:{Authorization:"Bearer "+cfg.token},signal:oandaAbort.signal});
   if(!r.ok||!r.body)throw new Error("stream "+r.status);
@@ -635,48 +805,210 @@ function loadFeed(){S.candles=[];setSeriesDataSafe();
 function setSeriesDataSafe(){try{candleSeries.setData([]);emaSeries.setData([]);vwapSeries.setData([])}catch(e){}}
 
 /* ============ panels ============ */
-function renderWatch(){const html=Object.keys(MARKETS).map(k=>{const w=S.watch[k];
-  return`<div class="wrow${k===S.market?" sel":""}" onclick="switchMarket('${k}');closeSheets()">
-   <div><div class="n">${MARKETS[k].full}</div><div class="s">${MARKETS[k].label}</div></div>
-   <div style="text-align:right"><div>${w?fmt(w.price,MARKETS[k].dec):"—"}</div>`+
-   (w&&w.bid!=null?`<div class="s">${fmt(w.bid,MARKETS[k].dec)} / ${fmt(w.ask,MARKETS[k].dec)}</div>`:"")+
-   `</div></div>`}).join("");
- document.querySelectorAll(".watchrows").forEach(el=>el.innerHTML=html)}
-function openSheet(html){const p=$("sidepanel");p.innerHTML=html;p.classList.remove("hidden")}
+
+function watchChange(k){const w=S.watch[k];if(!w)return null;
+ const base=(S.dayOpen[k]&&S.dayOpen[k].open)||S.firstTick[k];
+ if(!base)return null;
+ return{amt:w.price-base,pct:(w.price-base)/base*100,day:!!(S.dayOpen[k]&&S.dayOpen[k].open)}}
+let _watchTimer=null,_watchLast=0;
+function renderWatch(){const now=Date.now();
+ if(now-_watchLast<250){if(!_watchTimer)_watchTimer=setTimeout(()=>{_watchTimer=null;renderWatch()},260);return}
+ _watchLast=now;const el=$("watchRows");if(!el)return;
+ const q=($("wlSearch")&&$("wlSearch").value||"").trim().toLowerCase();
+ let html="",lastSection=null;
+ for(const k in MARKETS){const m=MARKETS[k];
+  if(q&&!(m.label+" "+m.full).toLowerCase().includes(q))continue;
+  if(m.section!==lastSection){html+=`<div class="wl-section">${m.section}</div>`;lastSection=m.section}
+  const w=S.watch[k],err=S.watchErr[k]&&!w,ch=watchChange(k);
+  const cls=ch?(ch.amt<0?"dn":"up"):"";
+  html+=`<div class="wrow${err?" err":""}" ${err?"":`onclick="switchMarket('${k}');showView('chart')"`}>
+   ${coinHtml(m)}
+   <div class="mid"><div class="sym">${m.label}${m.delayed?' <span class="dbadge">D</span>':""}</div>
+   <div class="nm">${err?"Unavailable on Deriv":m.full}</div></div>
+   <div class="rt"><div class="pr">${w?fmt(w.price,m.wdec):"—"}</div>
+   <div class="ch ${cls}">${ch?`${ch.amt<0?"−":"+"}${fmt(Math.abs(ch.amt),m.dec)}&nbsp;&nbsp;${ch.pct<0?"−":"+"}${Math.abs(ch.pct).toFixed(2)}%`:"—"}</div></div></div>`}
+ el.innerHTML=html||`<div class="note" style="padding:16px">No symbols match.</div>`}
+function openSheet(html){const p=$("sidepanel");p.innerHTML=html;p.classList.remove("hidden");p.scrollTop=0}
 function closeSheets(){$("sidepanel").classList.add("hidden")}
-function sheetHead(t){return`<div class="grab"></div><div class="row" style="justify-content:space-between"><div class="sheettitle">${t}</div><button class="sheetclose" onclick="closeSheets()" aria-label="Close">✕</button></div>`}
-function openSymbol(){openSheet(sheetHead("Symbol")+
- `<div class="watchrows"></div>
-  <div class="note">Feed: <b>${S.feed==="oanda"?"OANDA":"Deriv"}</b> · Qatar time (Asia/Qatar)</div>`);
- $("sidepanel").dataset.kind="watch";renderWatch()}
-function openActions(){openSheet(sheetHead("Actions")+`
- <button class="actrow" onclick="openIndicators()"><span>Indicators</span><span>›</span></button>
- <button class="actrow" onclick="closeSheets();startReplay()"><span>Bar Replay</span><span>›</span></button>
- <button class="actrow" onclick="closeSheets();toggleTester()"><span>Strategy Tester</span><span>›</span></button>
- <button class="actrow" onclick="openTradeLines()"><span>Entry / SL / TP lines</span><span>›</span></button>
- <h3 style="padding-left:0">Feed</h3>
- <div class="row"><button class="${S.feed==="deriv"?"active":""}" onclick="setFeed('deriv')">Deriv (default)</button>
+function sheetHead(t){return`<div class="grab"></div><div class="sheethead"><span class="sp"></span><div class="sheettitle">${t}</div><button class="sheetclose" onclick="closeSheets()" aria-label="Close">✕</button></div>`}
+const HICO={
+ settings:'<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+ indicators:'<path d="M4 20V10M10 20V4M16 20v-8M2 20h20"/>',
+ replay:'<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+ tester:'<path d="M4 19l5-6 4 3 7-9"/><path d="M4 21h16"/>',
+ charttype:'<path d="M7 4v16M7 8h4v8H7zM17 4v16M15 6h4v6h-4z"/>',
+ range:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ alerts:'<circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M5 3L3 6M19 3l2 3"/>',
+ compare:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+ objects:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+ broker:'<path d="M4 15l6-6 4 4 6-7"/><path d="M15 6h5v5"/>',
+ lines:'<path d="M3 7h18M3 12h18M3 17h18"/>'};
+const hcard=(icon,label,fn)=>`<button class="toolcard" onclick="${fn}"><svg viewBox="0 0 24 24">${HICO[icon]}</svg>${label}</button>`;
+function openAnalysis(){openSheet(sheetHead("Analysis hub")+
+ `<div class="cardgrid">
+   ${hcard("settings","Chart settings","openChartSettings()")}
+   ${hcard("indicators","Indicators","openIndicators()")}
+   ${hcard("replay","Bar replay","closeSheets();startReplay()")}
+   ${hcard("tester","Strategy Tester","closeSheets();toggleTester()")}
+   ${hcard("charttype","Chart type","openChartType()")}
+   ${hcard("range","Date range","openRange()")}
+  </div>
+  <button class="bigcard" onclick="openBrokers()"><svg viewBox="0 0 24 24">${HICO.broker}</svg>Trade with your broker</button>
+  <h3>Tools</h3>
+  <div class="cardgrid2">
+   ${hcard("indicators","Indicators","openIndicators()")}
+   ${hcard("alerts","Alerts","openAlerts()")}
+   ${hcard("replay","Bar replay","closeSheets();startReplay()")}
+   ${hcard("objects","Object tree","openObjectTree()")}
+  </div>
+  <h3>More</h3>
+  <div class="cardgrid2">
+   ${hcard("lines","Entry / SL / TP lines","openTradeLines()")}
+   ${hcard("compare","Feed: "+(S.feed==="oanda"?"OANDA":"Deriv"),"openFeed()")}
+  </div>`);
+ $("sidepanel").dataset.kind="hub"}
+function openFeed(){openSheet(sheetHead("Feed")+
+ `<div class="row"><button class="${S.feed==="deriv"?"active":""}" onclick="setFeed('deriv')">Deriv (default)</button>
  <button class="${S.feed==="oanda"?"active":""}" onclick="setFeed('oanda')">OANDA</button></div>
- <div class="note">Deriv public stream needs no token. OANDA needs a free practice token (data only — trading stays Deriv).</div>
- <button class="actrow" onclick="openConnectDeriv()"><span>Connect Deriv broker</span><span>›</span></button>
- <button class="actrow" onclick="openConnectOanda()"><span>Connect OANDA</span><span>›</span></button>
- <button class="actrow" onclick="openChartSettings()"><span>⚙ Chart settings</span><span>›</span></button>
- <button class="actrow" onclick="undoDrawing()"><span>Undo last drawing</span><span>›</span></button>
- <button class="actrow" onclick="clearDrawings()"><span>Clear drawings (${(S.drawings[S.market]||[]).length})</span><span>›</span></button>
- <div class="note">Qatar time · Manual trading only, bots stay paper.</div>`);
- $("sidepanel").dataset.kind="actions"}
-function openMore(){openActions()}
+ <div class="note">Deriv public stream needs no token and covers every watchlist symbol. OANDA needs a free practice token (data only — trading stays Deriv) and has no BTC/ETH; those fall back to Deriv with a note.</div>
+ <button class="actrow" onclick="openConnectOanda()"><span>Connect OANDA</span><span>›</span></button>`);
+ $("sidepanel").dataset.kind="feed"}
+function openBrokers(){const a=S.derivAcct,oa=oandaCfg();
+ openSheet(sheetHead("Brokers")+
+ `<input type="text" class="searchpill" id="brokerSearch" placeholder="⌕  Search" oninput="filterBrokers(this.value)">
+  <div id="brokerList">
+  <button class="brokercard" data-bname="paper trading replay" onclick="openPaper()">
+   <span class="bico" style="background:#131722">◈</span>
+   <span><div class="bn">Paper Trading</div><div class="bs">Bar replay paper account · $${fmt(S.replay.balance)} · 1% risk</div></span></button>
+  <button class="brokercard" data-bname="deriv" onclick="openConnectDeriv()">
+   <span class="bico" style="background:#ff444f">d</span>
+   <span><div class="bn">Deriv</div><div class="bs">${a?`Connected · ${a.loginid} · ${fmt(a.balance)} ${a.currency}${a.isVirtual?" · DEMO":" · 🔴 LIVE"}`:"Connect with API token (Read + Trade)"}</div></span></button>
+  <button class="brokercard" data-bname="oanda" onclick="openConnectOanda()">
+   <span class="bico" style="background:#0b3d2e">O</span>
+   <span><div class="bn">OANDA</div><div class="bs">${oa?"Connected · data feed only":"Data feed connect (practice token)"}</div></span></button>
+  </div>
+  <div class="note">Trading (SELL/BUY) is available for Gold, NASDAQ and SPX only. Other watchlist symbols are chart-only.</div>`);
+ $("sidepanel").dataset.kind="brokers"}
+function filterBrokers(q){q=q.trim().toLowerCase();
+ document.querySelectorAll("#brokerList .brokercard").forEach(c=>
+  c.style.display=!q||c.dataset.bname.includes(q)?"flex":"none")}
+function openPaper(){openSheet(sheetHead("Paper Trading")+
+ `<div class="note">Paper account runs inside Bar Replay: $100 start, 1% risk per trade, entries at the replay candle close with ATR stop / 3R target. Nothing here places real orders.</div>
+  <div class="grid"><div class="stat"><b>$${fmt(S.replay.balance)}</b><span>Paper balance</span></div>
+  <div class="stat"><b>${S.replay.trades.length}</b><span>Closed replay trades</span></div></div>
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="closeSheets();showView('chart');startReplay()">Start bar replay</button>`);
+ $("sidepanel").dataset.kind="paper"}
+function openChartType(){openSheet(sheetHead("Chart type")+
+ `<div class="cardgrid2">`+
+ [["candles","Candles"],["hollow","Hollow candles"],["line","Line"],["area","Area"]]
+ .map(([t,l])=>`<button class="toolcard${S.chartType===t?" active":""}" onclick="setChartType('${t}')"><svg viewBox="0 0 24 24">${HICO.charttype}</svg>${l}</button>`).join("")+
+ `</div>`);$("sidepanel").dataset.kind="charttype"}
+function openSymbol(){openSheet(sheetHead(MARKETS[S.market].label)+
+ `<div class="tfpills">${Object.keys(TFS).map(tf=>
+  `<button class="${+tf===S.tf?"active":""}" onclick="setTf(${tf});openSymbol()">${TFS[tf]}</button>`).join("")}</div>
+  <h3>Symbols</h3><div id="symRows"></div>
+  <div class="note">Feed: <b>${S.feed==="oanda"?"OANDA":"Deriv"}</b> · Qatar time</div>`);
+ $("sidepanel").dataset.kind="symbol";
+ $("symRows").innerHTML=Object.keys(MARKETS).map(k=>{const m=MARKETS[k],w=S.watch[k];
+  return `<div class="wrow" style="padding:10px 4px" onclick="switchMarket('${k}');closeSheets();showView('chart')">
+   ${coinHtml(m)}<div class="mid"><div class="sym" style="font-size:17px">${m.label}</div>
+   <div class="nm" style="font-size:13px">${m.full}</div></div>
+   <div class="rt"><div class="pr" style="font-size:16px">${w?fmt(w.price,m.wdec):"—"}</div></div></div>`}).join("")}
+function openMore(){openSheet(sheetHead("More")+
+ `<button class="actrow" onclick="openChartSettings()"><span>Chart settings</span><span>›</span></button>
+  <button class="actrow" onclick="openFeed()"><span>Feed (${S.feed==="oanda"?"OANDA":"Deriv"})</span><span>›</span></button>
+  <button class="actrow" onclick="openRange()"><span>Date range</span><span>›</span></button>
+  <button class="actrow" onclick="openAlerts()"><span>Alerts (${S.alerts.length})</span><span>›</span></button>
+  <button class="actrow" onclick="undoDrawing()"><span>Undo last drawing</span><span>›</span></button>
+  <button class="actrow" onclick="clearDrawings()"><span>Clear drawings (${(S.drawings[S.market]||[]).length})</span><span>›</span></button>
+  <div class="note">Qatar time · Manual trading only, bots stay paper.</div>`);
+ $("sidepanel").dataset.kind="more"}
+function openActions(){openAnalysis()}
 function openTradeLines(){openSheet(sheetHead("Entry / SL / TP lines")+tradeLinesForm());
  $("sidepanel").dataset.kind="tradelines"}
 function openRange(){openSheet(sheetHead("Date Range")+
  [[1,"1D"],[5,"5D"],[30,"1M"],[90,"3M"],[365,"1Y"],[0,"All"]].map(([d,t])=>
   `<button class="actrow" onclick="applyRange(${d})"><span>${t}</span><span>›</span></button>`).join(""));
  $("sidepanel").dataset.kind="range"}
-function applyRange(d){closeSheets();
+function applyRange(d){closeSheets();showView("chart");
  if(!d||!S.candles.length){chart.timeScale().fitContent();return}
  const last=S.candles[S.candles.length-1].time;
  chart.timeScale().setVisibleRange({from:last-d*86400,to:last+S.tf*8})}
 function openTrade(dir){S.tradeDir=dir;openConnectDeriv()}
+function openObjectTree(){const list=S.drawings[S.market]||[];
+ openSheet(sheetHead("Object tree")+(list.length?list.map((d,i)=>{
+  const t=(TOOLS.find(x=>x[0]===d.type)||[])[1]||d.type;
+  const p=(d.pts||[d.p1])[0];
+  return `<div class="wrow" style="padding:12px 4px"><div class="mid">
+   <div class="sym" style="font-size:16px">${t}</div>
+   <div class="nm" style="font-size:13px">${p?fmt(p.price,MARKETS[S.market].dec):""}${d.text?" · "+d.text:""}</div></div>
+   <button onclick="deleteDrawing(${i})">Delete</button></div>`}).join("")
+  :`<div class="note">No drawings on ${MARKETS[S.market].label} yet. Open Drawings (pencil) to add one.</div>`));
+ $("sidepanel").dataset.kind="objects"}
+function deleteDrawing(i){(S.drawings[S.market]||[]).splice(i,1);saveDrawings();drawOverlay();openObjectTree()}
+/* ---- price alerts ---- */
+function openAlerts(){const m=MARKETS[S.market],w=S.watch[S.market];
+ openSheet(sheetHead("Alerts")+
+ `<div class="note">Alert when ${m.label} crosses a price while this page is open (browser notification if allowed, plus a beep). Current: <b>${w?fmt(w.price,m.dec):"—"}</b></div>
+  <label>Alert price (${m.label})</label>
+  <input type="number" step="any" id="alertPrice" value="${w?fmt(w.price,m.dec).replace(/,/g,""):""}">
+  <div class="err" id="alertErr"></div>
+  <button class="primary" style="width:100%;padding:13px;border-radius:14px" onclick="addAlert()">Create alert</button>
+  <h3>Active alerts</h3>`+
+ (S.alerts.length?S.alerts.map((a,i)=>`<div class="wrow" style="padding:12px 4px">
+   <div class="mid"><div class="sym" style="font-size:16px">${MARKETS[a.market].label} ${a.dir>0?"≥":"≤"} ${fmt(a.price,MARKETS[a.market].dec)}</div></div>
+   <button onclick="deleteAlert(${i})">Delete</button></div>`).join("")
+  :`<div class="note">No active alerts.</div>`));
+ $("sidepanel").dataset.kind="alerts"}
+function addAlert(){const price=+$("alertPrice").value,w=S.watch[S.market];
+ if(!price||!w){$("alertErr").textContent="Enter a price (wait for a live tick first).";return}
+ S.alerts.push({market:S.market,price,dir:price>=w.price?1:-1,prev:w.price});
+ saveAlerts();
+ if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
+ openAlerts()}
+function deleteAlert(i){S.alerts.splice(i,1);saveAlerts();openAlerts()}
+function checkAlerts(k,price){if(!S.alerts.length)return;let changed=false;
+ S.alerts=S.alerts.filter(a=>{if(a.market!==k)return true;
+  const hit=a.dir>0?price>=a.price:price<=a.price;
+  if(hit){changed=true;fireAlert(a,price);return false}
+  a.prev=price;return true});
+ if(changed)saveAlerts()}
+function fireAlert(a,price){const msg=`${MARKETS[a.market].label} crossed ${fmt(a.price,MARKETS[a.market].dec)} — now ${fmt(price,MARKETS[a.market].dec)}`;
+ showStatus(`<b>🔔 Price alert</b><div class="note">${msg}</div>`);
+ try{if(window.Notification&&Notification.permission==="granted")new Notification("Price alert",{body:msg})}catch(e){}
+ try{const ctx=new(window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;
+  o.connect(g);g.connect(ctx.destination);g.gain.value=.12;o.start();o.stop(ctx.currentTime+.35)}catch(e){}
+ if(navigator.vibrate)navigator.vibrate(200)}
+/* ---- drawings sheet ---- */
+let drawTab="Favorites";
+function openDrawings(tab){if(tab)drawTab=tab;
+ const cats=["Favorites",...TOOL_CATS.map(c=>c[0])];
+ let body="";
+ const card=([id,label])=>`<div class="toolcard${S.tool===id?" active":""}" onclick="setTool('${id}')">
+   <button class="star${S.favorites.includes(id)?" fav":""}" aria-label="Favorite ${label}"
+    onclick="event.stopPropagation();toggleFavorite('${id}')">★</button>
+   <svg viewBox="0 0 24 24">${ICO[id]||ICO.cursor}</svg>${label}</div>`;
+ if(drawTab==="Favorites"){
+  const favs=TOOLS.filter(t=>S.favorites.includes(t[0]));
+  body=`<h3>Favorites</h3>`+(favs.length?`<div class="cardgrid">${favs.map(card).join("")}</div>`
+   :`<div class="note">No favorites yet — tap the star on any tool.</div>`)+
+   TOOL_CATS.map(([cat,tools])=>`<h3>${cat}</h3><div class="cardgrid">${tools.map(card).join("")}</div>`).join("");
+ }else{
+  const cat=TOOL_CATS.find(c=>c[0]===drawTab);
+  body=cat?`<h3>${cat[0]}</h3><div class="cardgrid">${cat[1].map(card).join("")}</div>`:"";
+ }
+ openSheet(sheetHead("Drawings")+
+  `<div class="tabs">${cats.map(c=>
+   `<button class="${drawTab===c?"active":""}" onclick="openDrawings('${c}')">${c}</button>`).join("")}</div>
+  ${body}
+  <div class="switchrow"><span>✎★&nbsp; Show favorites on Chart</span>
+   <input type="checkbox" ${S.showFav?"checked":""} onchange="S.showFav=this.checked;saveFavorites();buildDrawbar()"></div>
+  <div class="note">Magnet is ${S.magnet?"on":"off"} (Tools tab). Long/Short position: tap entry, stop loss, then take profit. Parallel channel: tap line start, line end, then offset. Brush/Path: drag on the chart. Drawings save on this device per symbol.</div>`);
+ $("sidepanel").dataset.kind="drawings"}
+function toggleFavorite(id){S.favorites=S.favorites.includes(id)
+ ?S.favorites.filter(x=>x!==id):[...S.favorites,id];
+ saveFavorites();buildDrawbar();openDrawings()}
 function openIndicators(){const c=visibleCandles(),closes=c.map(x=>x.close),dec=MARKETS[S.market].dec;
  const vals={ema:c.length?fmt(emaArr(closes.slice(-60),9).pop(),dec):"",
   vwap:c.length?fmt(vwapArr(c.slice(-1500)).pop(),dec):""};
@@ -718,8 +1050,8 @@ function openChartSettings(){
  openSheet(sheetHead("Chart settings")+
   `<div class="presetrow">
    <button onclick="applyPreset('sample')">Sample Light</button>
-   <button onclick="applyPreset('dark')">TradingView Dark</button>
-   <button onclick="applyPreset('light')">TradingView Light</button>
+   <button onclick="applyPreset('dark')">Dark</button>
+   <button onclick="applyPreset('light')">Light</button>
    <button onclick="applyPreset('midnight')">Midnight</button></div>
   <div class="settabs">${tabs.map(([k,t])=>
    `<button class="${csTab===k?"active":""}" onclick="csTab='${k}';openChartSettings()">${t}</button>`).join("")}</div>
@@ -736,16 +1068,11 @@ function openChartSettings(){
 function applyPreset(name,reset){const keep=(reset||name==="sample")?{}:{watermark:CS.watermark,legend:CS.legend};
  CS=mergeChartSettings({...CS_PRESETS[name],...keep});
  applyChartSettings(true);openChartSettings()}
-function renderDrawSheet(){if($("sidepanel").dataset.kind!=="draw")return;
- openSheet(sheetHead("Draw")+"<div class='row'>"+
-  TOOLS.map(([id,t])=>`<button class="${S.tool===id?"active":""}" onclick="setTool('${id}')">${t}</button>`).join("")+
-  `</div><div class="note">Tap two points on the chart (one for horizontal/text). Drawings save on this device per market.</div>
-   <div class="row"><button onclick="undoDrawing()">Undo last</button>
-   <button onclick="clearDrawings()">Clear all (${(S.drawings[S.market]||[]).length})</button></div>
-   <h3 style="padding-left:0">Entry / SL / TP lines</h3>${tradeLinesForm()}`);
- $("sidepanel").dataset.kind="draw"}
-function undoDrawing(){(S.drawings[S.market]||[]).pop();saveDrawings();drawOverlay();if($("sidepanel").dataset.kind==="actions")openActions()}
-function clearDrawings(){S.drawings[S.market]=[];saveDrawings();drawOverlay();if($("sidepanel").dataset.kind==="actions")openActions()}
+function renderDrawSheet(){openDrawings()}
+function undoDrawing(){(S.drawings[S.market]||[]).pop();saveDrawings();drawOverlay();
+ if($("sidepanel").dataset.kind==="more")openMore()}
+function clearDrawings(){S.drawings[S.market]=[];saveDrawings();drawOverlay();
+ if($("sidepanel").dataset.kind==="more")openMore()}
 function tradeLinesForm(){const t=S.tradeLines[S.market]||{};
  const rr=t.entry&&t.sl&&t.tp&&t.entry!==t.sl?Math.abs(t.tp-t.entry)/Math.abs(t.entry-t.sl):null;
  return`<label>Entry</label><input type="number" step="any" id="tlEntry" value="${t.entry||""}">
@@ -776,7 +1103,7 @@ async function saveOanda(){const cfg={env:$("oaEnv").value,account:$("oaAcct").v
  if(!cfg.account||!cfg.token){$("oaErr").textContent="Account ID and token required.";return}
  try{const d=await oandaFetch(`/v3/accounts/${cfg.account}/instruments`,cfg);
   const names=d.instruments.map(i=>i.name);
-  const missing=Object.values(MARKETS).map(m=>m.oanda).filter(x=>!names.includes(x));
+  const missing=Object.values(MARKETS).map(m=>m.oanda).filter(x=>x&&!names.includes(x));
   sessionStorage.setItem("tc_oanda",JSON.stringify(cfg));S.feed="oanda";closeSheets();loadFeed();
   if(missing.length)showStatus(`<b>OANDA connected</b><div class="note">Not available on this account: ${missing.join(", ")}</div>`);
  }catch(e){$("oaErr").textContent="Failed: "+e.message+" — check Practice/Live, Account ID, token (Global Markets/TMS have no API)."}}
@@ -788,7 +1115,14 @@ let tradeWS=null,tradeReqSeq=1;const tradeReqMap={};let openContracts={};
 function tradeSend(obj,cb){if(!tradeWS||tradeWS.readyState!==1)return;
  const id=tradeReqSeq++;obj.req_id=id;if(cb)tradeReqMap[id]=cb;tradeWS.send(JSON.stringify(obj))}
 function openConnectDeriv(){const a=S.derivAcct;
- openSheet(sheetHead("Connect Deriv broker")+(a?derivPanelHtml():`
+ const _m=MARKETS[S.market],_w=S.watch[S.market]||{};
+ const _bid=_w.bid!=null?_w.bid:_w.price,_ask=_w.ask!=null?_w.ask:_w.price;
+ const _sb=_m.trade?`<div class="sellbuy">
+  <button class="sb sellb" onclick="S.tradeDir=-1"><div class="p">${fmtSup(_bid,_m.dec)}</div><div class="t">SELL</div></button>
+  <span class="spread">${_w.bid!=null&&_w.ask!=null?fmt((_ask-_bid)*Math.pow(10,_m.dec-1),1):"—"}</span>
+  <button class="sb buyb" onclick="S.tradeDir=1"><div class="p">${fmtSup(_ask,_m.dec)}</div><div class="t">BUY</div></button></div>`
+  :`<div class="note"><b>${_m.label} is chart-only here.</b> SELL/BUY trading is available for Gold (XAUUSD), NASDAQ and SPX.</div>`;
+ openSheet(sheetHead("Connect Deriv broker")+(a?derivPanelHtml():_sb+`
  <div class="note">Create an API token in Deriv (Settings → API token) with <b>Read + Trade</b> scopes only —
  never Payments/Admin. Paste it here only, never in chat. It stays in this browser session and is
  sent only to Deriv. Demo and live accounts both work; live orders show a red LIVE badge and a
@@ -797,20 +1131,25 @@ function openConnectDeriv(){const a=S.derivAcct;
  <div class="err" id="dvErr"></div>
  <button class="primary" onclick="connectDeriv()">Connect</button>`));
  $("sidepanel").dataset.kind="deriv";if(a)renderContracts()}
-function derivPanelHtml(){const a=S.derivAcct;return`
+function derivPanelHtml(){const a=S.derivAcct,m=MARKETS[S.market],w=S.watch[S.market]||{};
+ const bid=w.bid!=null?w.bid:w.price,ask=w.ask!=null?w.ask:w.price;
+ const spread=w.bid!=null&&w.ask!=null?fmt((ask-bid)*Math.pow(10,m.dec-1),1):"—";
+ return`
  <div class="row"><span class="badge ${a.isVirtual?"live":"livemoney"}">${a.isVirtual?"DEMO":"🔴 LIVE — REAL MONEY"}</span>
  <span>${a.loginid}</span><b id="dvBal">${fmt(a.balance)} ${a.currency}</b></div>
- <div class="note">Multiplier contracts (stake-based), not MT5 CFD lots.</div>
- <label>Direction</label><div class="row">
-  <button class="buy" style="flex:1;${S.tradeDir===1?"outline:3px solid #2962ff;outline-offset:2px":""}" onclick="placeOrder(1)">BUY ${MARKETS[S.market].label}</button>
-  <button class="sell" style="flex:1;${S.tradeDir===-1?"outline:3px solid #2962ff;outline-offset:2px":""}" onclick="placeOrder(-1)">SELL ${MARKETS[S.market].label}</button></div>
+ ${m.trade?`<div class="sellbuy">
+  <button class="sb sellb" onclick="placeOrder(-1)"><div class="p">${fmtSup(bid,m.dec)}</div><div class="t">SELL</div></button>
+  <span class="spread">${spread}</span>
+  <button class="sb buyb" onclick="placeOrder(1)"><div class="p">${fmtSup(ask,m.dec)}</div><div class="t">BUY</div></button></div>
+ <div class="note">Multiplier contracts (stake-based), not MT5 CFD lots. Confirm stake/SL/TP below — every order asks for confirmation.</div>
  <label>Stake (USD)</label><input type="number" id="dvStake" value="10" min="1" step="1">
  <label>Multiplier</label><select id="dvMult" style="width:100%">
   <option>50</option><option selected>100</option><option>200</option><option>500</option></select>
  <label>Stop loss (USD amount)</label><input type="number" id="dvSL" value="5" min="0" step="1">
- <label>Take profit (USD amount)</label><input type="number" id="dvTP" value="10" min="0" step="1">
+ <label>Take profit (USD amount)</label><input type="number" id="dvTP" value="10" min="0" step="1">`
+ :`<div class="note"><b>${m.label} is chart-only here.</b> SELL/BUY trading is available for Gold (XAUUSD), NASDAQ and SPX — switch symbol to trade.</div>`}
  <div class="err" id="dvErr"></div>
- <h3 style="padding-left:0">Open contracts</h3><div id="dvContracts"><div class="note">Loading…</div></div>
+ <h3>Open contracts</h3><div id="dvContracts"><div class="note">Loading…</div></div>
  <div class="row" style="margin-top:10px"><button onclick="disconnectDeriv()">Disconnect</button></div>`}
 function connectDeriv(){const token=$("dvToken").value.trim();
  if(!token){$("dvErr").textContent="Token required.";return}
@@ -848,7 +1187,7 @@ function confirmModal(html,onOk){$("modalBox").innerHTML=html+
   <button class="primary" id="modalOk">Confirm</button></div>`;
  $("modal").style.display="flex";$("modalOk").onclick=()=>{hideModal();onOk()}}
 function hideModal(){$("modal").style.display="none"}
-function placeOrder(dir){const a=S.derivAcct;if(!a)return;
+function placeOrder(dir){const a=S.derivAcct;if(!a||!MARKETS[S.market].trade)return;
  const stake=+$("dvStake").value,mult=+$("dvMult").value,sl=+$("dvSL").value,tp=+$("dvTP").value;
  const sym=MARKETS[S.market].derivOld;
  const warn=!a.isVirtual&&!(sl>0)?`<div class="err">⚠ No stop-loss on a LIVE order.</div>`:"";
@@ -965,30 +1304,44 @@ function exitReplay(){clearInterval(S.replay.timer);S.replay.on=false;
  $("replaybar").style.display="none";setSeriesData();chart.timeScale().scrollToRealTime()}
 
 /* ============ wiring / init ============ */
-function buildTfPills(){$("tfPills").innerHTML=Object.keys(TFS).map(tf=>
- `<button data-tf="${tf}" class="${+tf===S.tf?"active":""}">${TFS[tf]}</button>`).join("");
- document.querySelectorAll("#tfPills button").forEach(b=>b.onclick=()=>setTf(+b.dataset.tf));
- const act=document.querySelector("#tfPills button.active");
- if(act)act.scrollIntoView({block:"nearest",inline:"center"})}
+function showView(v){S.view=v;
+ document.body.classList.toggle("view-chart",v==="chart");
+ document.querySelectorAll("#bottomNav button").forEach(b=>
+  b.classList.toggle("sel",b.dataset.nav===v));
+ if(v==="chart"){const w=$("chartwrap");
+  requestAnimationFrame(()=>{if(w.clientWidth>0){chart.resize(w.clientWidth,w.clientHeight);sizeOverlay()}})}}
+function buildTfPills(){$("pillTf").textContent=TFS[S.tf]}
 function setTf(tf){S.tf=tf;buildTfPills();updateWatermark();loadFeed()}
-function switchMarket(k){S.market=k;$("symPillText").textContent=MARKETS[k].label;
+function switchMarket(k){S.market=k;pendingPoints=[];
+ $("symPillText").textContent=MARKETS[k].label;
  $("lgName").textContent=MARKETS[k].full;
- applyPriceFormat();renderWatch();updateWatermark();loadFeed()}
+ $("lgCoin").innerHTML=coinHtml(MARKETS[k]);
+ $("pillCoin").innerHTML=coinHtml(MARKETS[k]);
+ applyPriceFormat();renderWatch();updateWatermark();drawOverlay();drawTradeLines();loadFeed()}
 $("symPill").onclick=openSymbol;
-$("plusBtn").onclick=openActions;
-$("rangeBtn").onclick=openRange;
+$("drawBtn").onclick=()=>openDrawings();
+$("hubBtn").onclick=openAnalysis;
+$("moreBtn").onclick=openMore;
 $("indChip").onclick=openIndicators;
-$("sellBox").onclick=()=>openTrade(-1);
-$("buyBox").onclick=()=>openTrade(1);
-setInterval(()=>{const now=new Date();
- $("clock").textContent=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Qatar",
-  hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now);
+$("backBtn").onclick=()=>showView("watch");
+$("undoBtn").onclick=undoDrawing;
+$("wlMenu").onclick=openMore;
+$("wlSearchBtn").onclick=()=>{const r=$("wlSearchRow");
+ r.style.display=r.style.display==="block"?"none":"block";
+ if(r.style.display==="block")$("wlSearch").focus()};
+$("wlSearch").oninput=renderWatch;
+document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>{
+ const v=b.dataset.nav;
+ if(v==="brokers"){openBrokers();return}
+ if(v==="settings"){openChartSettings();return}
+ closeSheets();showView(v)});
+setInterval(()=>{
  const remain=S.tf-(Math.floor(Date.now()/1000)%S.tf);
  $("countdown").textContent=String(Math.floor(remain/60)).padStart(2,"0")+":"+
   String(remain%60).padStart(2,"0");
  if(S.feedState==="live"&&Date.now()/1000-S.lastTick>30){S.feedState="fallback"}
  setBadge()},1000);
-buildTfPills();buildDrawbar();renderWatch();sizeOverlay();loadFeed();
+buildTfPills();buildDrawbar();renderWatch();updateLegend(null);sizeOverlay();loadFeed();
 if(sessionStorage.getItem("tc_deriv_token")){/* reconnect silently */
  const t=sessionStorage.getItem("tc_deriv_token");
  setTimeout(()=>{if(!S.derivAcct){openConnectDeriv();
