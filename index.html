@@ -889,7 +889,7 @@ const chart=LightweightCharts.createChart($("chart"),{
  crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
   vertLine:{color:CS.crosshair,width:1,style:3,labelBackgroundColor:'#131722'},horzLine:{color:CS.crosshair,width:1,style:3,labelBackgroundColor:'#131722'}},
  rightPriceScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor},
- timeScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor,timeVisible:true,secondsVisible:false,rightOffset:6,barSpacing:11,
+ timeScale:{borderVisible:CS.scaleBorders,borderColor:CS.gridColor,timeVisible:true,secondsVisible:false,rightOffset:20,fixRightEdge:false,fixLeftEdge:false,barSpacing:11,
   tickMarkFormatter:qatarTickFormatter},
  localization:{timeFormatter:t=>isBlind()?"Blind test":qatarDateTime(t)+" Qatar"},
  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
@@ -985,7 +985,7 @@ chart.subscribeCrosshairMove(p=>{if(p.time){const b=visibleCandles().find(x=>x.t
 let lastLogicalRange=null,lastChartSize={w:0,h:0};
 chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
  lastLogicalRange={from:r.from,to:r.to};
- const n=visibleCandles().length;S.following=r.to>=n-2;
+ const n=visibleCandles().length;S.following=Math.abs(r.to-(n-1+20))<2.5; /* at realtime edge (20-bar future whitespace); panned into future = not following, ticks won't yank back */
  $("gotoRT").style.display=S.following?"none":"block";drawOverlay()});
 $("gotoRT").onclick=()=>{chart.timeScale().scrollToRealTime();S.following=true;$("gotoRT").style.display="none"};
 function resizeChartPreservingView(){
@@ -1048,7 +1048,40 @@ function setTool(id){haptic();
 function sizeOverlay(){const w=$("chartwrap"),o=$("overlay");
  o.width=w.clientWidth*devicePixelRatio;o.height=w.clientHeight*devicePixelRatio;
  o.style.width=w.clientWidth+"px";o.style.height=w.clientHeight+"px";drawOverlay()}
-function xy(p){return{x:chart.timeScale().timeToCoordinate(p.time),y:candleSeries.priceToCoordinate(p.price)}}
+/* ---- future whitespace: drawings may extend past the last candle ----
+   coordinateToTime/timeToCoordinate return null beyond the data, so convert
+   through the logical index: future time = lastBarTime + bars*tfSeconds.
+   Pure conversions are unit-tested (FUTURE_DRAW). Replay clamps in
+   overlayPoint and hides future points, so no future leak there. */
+/*FUTURE_DRAW*/
+function futureTimeFromLogical(logical,lastIdx,lastTime,step){
+ if(logical==null||!isFinite(logical)||lastTime==null)return null;
+ return Math.round(lastTime+(logical-lastIdx)*Math.max(1,step))}
+function logicalFromFutureTime(time,lastIdx,lastTime,step){
+ if(time==null||!isFinite(time)||lastTime==null)return null;
+ return lastIdx+(time-lastTime)/Math.max(1,step)}
+function clampDrawTime(time,replayOn,replayTime){
+ if(time==null)return null;
+ return replayOn&&replayTime!=null?Math.min(time,replayTime):time}
+/*ENDFUTURE_DRAW*/
+function tfStep(){return Math.max(1,S.tf||60)}
+function timeToX(time){const ts=chart.timeScale();
+ let x=null;try{x=ts.timeToCoordinate(time)}catch(e){}
+ if(x!=null&&isFinite(x))return x;
+ const c=visibleCandles();if(!c.length)return null;
+ const last=c[c.length-1];
+ if(S.replay.on&&time>last.time)return null; /* no future leak in replay */
+ const logical=logicalFromFutureTime(time,c.length-1,last.time,tfStep());
+ try{x=ts.logicalToCoordinate(logical)}catch(e){x=null}
+ return x!=null&&isFinite(x)?x:null}
+function xToTime(x){const ts=chart.timeScale();
+ let time=null;try{time=ts.coordinateToTime(x)}catch(e){}
+ if(time!=null&&isFinite(time))return time;
+ const c=visibleCandles();if(!c.length)return null;
+ let logical=null;try{logical=ts.coordinateToLogical(x)}catch(e){}
+ const last=c[c.length-1];
+ return futureTimeFromLogical(logical,c.length-1,last.time,tfStep())}
+function xy(p){return{x:timeToX(p.time),y:candleSeries.priceToCoordinate(p.price)}}
 function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)return;
  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
  ctx.clearRect(0,0,o.width,o.height);ctx.lineWidth=1.2;ctx.font="11px 'Trebuchet MS',-apple-system,Roboto,sans-serif";
@@ -1060,7 +1093,7 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
   if(d.type==="horizontal"||d.type==="hray"){const y=candleSeries.priceToCoordinate(pts[0].price);if(y==null)continue;
    const x0=d.type==="hray"?(xy(pts[0]).x||0):0;line(x0,y,W,y);
    ctx.fillText(fmt(pts[0].price,dec),Math.max(6,x0+4),y-3);continue}
-  if(d.type==="vertical"){const x=chart.timeScale().timeToCoordinate(pts[0].time);if(x==null)continue;
+  if(d.type==="vertical"){const x=timeToX(pts[0].time);if(x==null)continue;
    line(x,0,x,H);continue}
   if(d.type==="crossline"){const a=xy(pts[0]);if(a.x==null||a.y==null)continue;
    line(0,a.y,W,a.y);line(a.x,0,a.x,H);ctx.fillText(fmt(pts[0].price,dec),6,a.y-3);continue}
@@ -1108,12 +1141,12 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
  const ub=$("undoBtn");if(ub)ub.style.display=(S.drawings[S.market]||[]).length?"flex":"none";
 }
 function overlayPoint(e){const r=$("overlay").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
- let time=chart.timeScale().coordinateToTime(x);let price=candleSeries.coordinateToPrice(y);
+ let time=xToTime(x);let price=candleSeries.coordinateToPrice(y);
  if(time==null||price==null)return null;
- if(S.replay.on&&S.candles[S.replay.idx])time=Math.min(time,S.candles[S.replay.idx].time);
+ time=clampDrawTime(time,S.replay.on,S.candles[S.replay.idx]?S.candles[S.replay.idx].time:null);
  if(S.magnet&&visibleCandles().length){let best=null,bd=1e18;
   for(const c of visibleCandles()){const dt=Math.abs(c.time-time);if(dt<bd){bd=dt;best=c}}
-  if(best)price=[best.open,best.high,best.low,best.close]
+  if(best&&bd<=tfStep()*1.5)price=[best.open,best.high,best.low,best.close]
    .reduce((a,v)=>Math.abs(v-price)<Math.abs(a-price)?v:a,best.close)}
  return{time,price}}
 $("overlay").addEventListener("pointerdown",e=>{if(S.tool==="cursor")return;
@@ -1548,7 +1581,7 @@ function applyRange(d){closeSheets();showView("chart");
  if(!S.candles.length){chart.timeScale().fitContent();return}
  if(!d){chart.timeScale().fitContent();return}
  const last=(S.replay.on?S.candles[S.replay.idx]:S.candles[S.candles.length-1]).time;
- chart.timeScale().setVisibleRange({from:last-d*86400,to:last+S.tf*8})}
+ chart.timeScale().setVisibleRange({from:last-d*86400,to:last+S.tf*20})}
 function openTrade(dir){S.tradeDir=dir;openConnectDeriv()}
 function openObjectTree(){const list=S.drawings[S.market]||[];
  openSheet(sheetHead("Object tree")+(list.length?list.map((d,i)=>{
@@ -2388,7 +2421,7 @@ function hitDrawing(x,y){const list=drawings(),W=$("chartwrap").clientWidth,H=$(
   const pts=d.pts||[];if(!pts.length)continue;
   if(d.type==="horizontal"||d.type==="hray"){const yy=candleSeries.priceToCoordinate(pts[0].price);
    if(yy!=null&&Math.abs(y-yy)<14)return idx;continue}
-  if(d.type==="vertical"){const xx=chart.timeScale().timeToCoordinate(pts[0].time);
+  if(d.type==="vertical"){const xx=timeToX(pts[0].time);
    if(xx!=null&&Math.abs(x-xx)<14)return idx;continue}
   if(d.type==="crossline"){const a=xy(pts[0]);
    if(a.y!=null&&Math.abs(y-a.y)<14||a.x!=null&&Math.abs(x-a.x)<14)return idx;continue}
@@ -2486,6 +2519,7 @@ function openDrawingSettings(){const d=selDrawing();if(!d)return;
     `<option value="${n}" ${(d.width||1)===n?"selected":""}>${n}px</option>`).join("")}</select></div>
    <div class="setrow"><label>Opacity %</label><input type="number" id="dsOpacity" min="5" max="100"
     value="${Math.round((d.opacity==null?1:d.opacity)*100)}" style="width:90px"></div>
+   ${["trendline","channel","fib","fibext"].includes(d.type)?`<label class="chk"><input type="checkbox" id="dsExtend" ${d.extendRight?"checked":""}> Extend right</label>`:""}
    ${d.type==="text"?`<label>Text</label><input type="text" id="dsText" value="${(d.text||"").replace(/"/g,"&quot;")}">`:""}
    <div class="sheetfoot"><button onclick="closeSheets()">Cancel</button>
    <button class="black" onclick="applyDrawingSettings()">Ok</button></div>`);
@@ -2494,6 +2528,7 @@ function applyDrawingSettings(){const d=selDrawing();if(!d)return;
  d.color=$("dsColor").value;d.width=+$("dsWidth").value;
  d.opacity=Math.min(1,Math.max(.05,+$("dsOpacity").value/100||1));
  const t=$("dsText");if(t)d.text=t.value;
+ const ex=$("dsExtend");if(ex)d.extendRight=ex.checked;
  saveDrawings();closeSheets();refreshDrawUI();drawOverlay()}
 let fibTab="style";
 function openFibSettings(tab){const d=selDrawing();if(!d)return;fibTab=tab||fibTab;
@@ -2508,6 +2543,7 @@ function openFibSettings(tab){const d=selDrawing();if(!d)return;fibTab=tab||fibT
    <label class="chk"><input type="checkbox" id="fibBg" ${d.fibBg!==false?"checked":""}> Background</label>
    <label class="chk"><input type="checkbox" id="fibReverse" ${d.fibReverse?"checked":""}> Reverse</label>
    <label class="chk"><input type="checkbox" id="fibPrices" ${d.fibPrices?"checked":""}> Prices</label>
+   <label class="chk"><input type="checkbox" id="fibExtend" ${d.extendRight?"checked":""}> Extend right</label>
    <div class="setrow"><label>Font size</label><select id="fibFont">${[10,11,12,13,14].map(n=>
     `<option value="${n}" ${(d.fibFont||12)===n?"selected":""}>${n}</option>`).join("")}</select></div>`}
  else body=d.pts.slice(0,2).map((p,i)=>
@@ -2522,7 +2558,8 @@ function applyFibSettings(){const d=selDrawing();if(!d)return;
   d.fibLevels=[...document.querySelectorAll("[data-fiblevel]")].filter(el=>el.checked).map(el=>+el.dataset.fiblevel);
   d.fibColors={};document.querySelectorAll("[data-fibcolor]").forEach(el=>d.fibColors[el.dataset.fibcolor]=el.value);
   d.fibBg=$("fibBg").checked;d.fibReverse=$("fibReverse").checked;
-  d.fibPrices=$("fibPrices").checked;d.fibFont=+$("fibFont").value}
+  d.fibPrices=$("fibPrices").checked;d.fibFont=+$("fibFont").value;
+  const fe=$("fibExtend");if(fe)d.extendRight=fe.checked}
  else[0,1].forEach(i=>{const el=$("fibCoord"+i);if(el&&+el.value)d.pts[i].price=+el.value});
  saveDrawings();closeSheets();drawOverlay()}
 
@@ -2547,7 +2584,7 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
   if(d.type==="horizontal"||d.type==="hray"){const y=candleSeries.priceToCoordinate(pts[0].price);
    if(y!=null){const x0=d.type==="hray"?(xy(pts[0]).x||0):0;line(x0,y,W,y);
     ctx.fillStyle=drawingColor(d);ctx.fillText(fmt(pts[0].price,dec),Math.max(6,x0+4),y-4)}}
-  else if(d.type==="vertical"){const x=chart.timeScale().timeToCoordinate(pts[0].time);
+  else if(d.type==="vertical"){const x=timeToX(pts[0].time);
    if(x!=null)line(x,0,x,H)}
   else if(d.type==="crossline"){const a=xy(pts[0]);
    if(a.x!=null&&a.y!=null){line(0,a.y,W,a.y);line(a.x,0,a.x,H)}}
@@ -2559,14 +2596,20 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
     started?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y);started=true}ctx.stroke()}
   else if(pts.length>=2){const a=xy(pts[0]),b=xy(pts[1]);
    if(a.x!=null&&a.y!=null&&b.x!=null&&b.y!=null){
-    if(d.type==="trendline"||d.type==="measure"||d.type==="pricerange"){line(a.x,a.y,b.x,b.y);
+    if(d.type==="trendline"||d.type==="measure"||d.type==="pricerange"){
+     if(d.type==="trendline"&&d.extendRight){const dx=b.x-a.x,dy=b.y-a.y;
+      const t=dx!==0?Math.max(1,(W-72-a.x)/dx):1;
+      line(a.x,a.y,a.x+dx*Math.max(t,1),a.y+dy*Math.max(t,1))}
+     else line(a.x,a.y,b.x,b.y);
      if(d.type!=="trendline"){const dp=pts[1].price-pts[0].price;
       ctx.fillText(`${dp>=0?"+":""}${fmt(dp,dec)} (${(dp/pts[0].price*100).toFixed(2)}%)`,b.x+4,b.y)}}
     else if(d.type==="ray"){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
      line(a.x,a.y,a.x+dx/L*4000,a.y+dy/L*4000)}
     else if(d.type==="channel"&&pts[2]){const c=xy(pts[2]);
-     if(c.x!=null&&c.y!=null){line(a.x,a.y,b.x,b.y);
-      line(c.x,c.y,c.x+(b.x-a.x),c.y+(b.y-a.y));line(a.x,a.y,c.x,c.y)}}
+     if(c.x!=null&&c.y!=null){const ex=d.extendRight?Math.max(0,W-72-Math.max(b.x,c.x+(b.x-a.x))):0;
+      const slope=(b.x-a.x)!==0?(b.y-a.y)/(b.x-a.x):0;
+      line(a.x,a.y,b.x+ex,b.y+slope*ex);
+      line(c.x,c.y,c.x+(b.x-a.x)+ex,c.y+(b.y-a.y)+slope*ex);line(a.x,a.y,c.x,c.y)}}
     else if(d.type==="rect"||d.type==="gann"){
      ctx.fillStyle=hexToRgba(drawingColor(d),d.type==="rect"?.32:.10);
      ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
@@ -2581,7 +2624,7 @@ function drawOverlay(){const o=$("overlay"),ctx=o.getContext("2d");if(!ctx)retur
      const span=pts[1].price-pts[0].price;
      const base=d.type==="fib"?pts[0].price:(pts[2]?pts[2].price:pts[0].price);
      const priceAt=f=>base+span*(d.fibReverse?1-f:f);
-     const x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x);
+     const x1=Math.min(a.x,b.x),x2=d.extendRight?Math.max(Math.max(a.x,b.x),W-72):Math.max(a.x,b.x);
      if(d.fibBg!==false)for(let i=0;i<levels.length-1;i++){
       const y1=candleSeries.priceToCoordinate(priceAt(levels[i])),
             y2=candleSeries.priceToCoordinate(priceAt(levels[i+1]));
@@ -3707,7 +3750,7 @@ function setProLayout(n){PRO.layout=n;savePro();closeSheets();showView("chart");
    layout:{background:{type:"solid",color:"rgba(0,0,0,0)"},textColor:CS.scaleText,
     fontFamily:"'Trebuchet MS',-apple-system,Roboto,sans-serif",attributionLogo:false},
    grid:{vertLines:{visible:false},horzLines:{visible:false}},
-   timeScale:{timeVisible:true,rightOffset:3,barSpacing:7,tickMarkFormatter:qatarTickFormatter},
+   timeScale:{timeVisible:true,rightOffset:12,fixRightEdge:false,fixLeftEdge:false,barSpacing:7,tickMarkFormatter:qatarTickFormatter},
    handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
    handleScale:{mouseWheel:true,pinch:true}});
   const ser=ch.addCandlestickSeries({upColor:CS.up,downColor:CS.down,
@@ -4260,7 +4303,7 @@ function normalizePos(d){let changed=false;
 const _posGeomPrev=posGeom;
 posGeom=function(d){normalizePos(d);
  const a=xy(d.pts[0]),W=$("chartwrap").clientWidth;
- let x2=null;try{x2=chart.timeScale().timeToCoordinate(d.posEndTime)}catch(e){}
+ let x2=null;try{x2=timeToX(d.posEndTime)}catch(e){}
  if(x2==null||!isFinite(x2))x2=(a.x||0)+170;
  x2=Math.max((a.x||0)+40,Math.min(W-72,x2));
  return{x1:a.x,x2,xm:((a.x||0)+x2)/2,
