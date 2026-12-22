@@ -131,7 +131,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover{background:#2a2e39}
 /* ============ constants / state ============ */
 const $=id=>document.getElementById(id);
 const MARKETS={
- gold:{name:"Gold",label:"XAUUSD",derivNew:"XAUUSD",derivOld:"frxXAUUSD",oanda:"XAU_USD",dec:2},
+ gold:{name:"Gold",label:"XAUUSD",derivNew:"frxXAUUSD",derivOld:"frxXAUUSD",oanda:"XAU_USD",dec:2},
  us100:{name:"US100",label:"US100",derivNew:"OTC_NDX",derivOld:"OTC_NDX",oanda:"NAS100_USD",dec:2},
  spx:{name:"S&P 500",label:"US SP 500",derivNew:"OTC_SPC",derivOld:"OTC_SPC",oanda:"SPX500_USD",dec:2}};
 const TFS={60:"1m",300:"5m",900:"15m",3600:"1h",14400:"4h",86400:"1D"};
@@ -399,12 +399,15 @@ function derivSend(obj,cb){if(!derivWS||derivWS.readyState!==1)return;
  const id=reqSeq++;obj.req_id=id;if(cb)reqMap[id]=cb;derivWS.send(JSON.stringify(obj))}
 function connectDerivFeed(){if(S.feed!=="deriv")return;
  clearTimeout(derivRetry);S.feedState="connecting";setBadge();
- const ep=DERIV_EPS[derivEndpoint%2];let promoted=false;
+ const ep=DERIV_EPS[derivEndpoint%2];let promoted=false,failed=false;
+ const failOnce=err=>{if(failed||promoted)return;failed=true;clearTimeout(deadline);
+  try{derivWS.close()}catch(e){}derivFail(err)};
  try{derivWS=new WebSocket(ep.url)}catch(e){derivFail();return}
- const deadline=setTimeout(()=>{if(!promoted){try{derivWS.close()}catch(e){}derivFail()}},7000);
+ const deadline=setTimeout(()=>failOnce("timeout"),7000);
  derivWS.onopen=()=>{const sym=MARKETS[S.market][ep.key];
   derivSend({ticks_history:sym,adjust_start_time:1,count:1000,end:"latest",start:1,
    style:"candles",granularity:S.tf},d=>{
+   if(d.error){failOnce((d.error.code||"error")+": "+(d.error.message||""));return}
    if(d.candles&&d.candles.length){promoted=true;clearTimeout(deadline);
     S.feedState="live";S.lastTick=Date.now()/1000;setBadge();showStatus(null);
     setCandles(d.candles.map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:0})),"Deriv");
@@ -416,21 +419,21 @@ function connectDerivFeed(){if(S.feed!=="deriv")return;
     S.watch[k]={price:+d.tick.quote,time:d.tick.epoch};renderWatch();
     if(k===S.market)onTick(+d.tick.quote)}}
   if(d.msg_type==="ohlc"&&d.ohlc){const o=d.ohlc;
-   if(o.symbol===MARKETS[S.market][ep.key]&&+o.granularity===S.tf&&!S.replay.on){
+   if((o.symbol||o.underlying_symbol)===MARKETS[S.market][ep.key]&&+o.granularity===S.tf&&!S.replay.on){
     const b={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close,volume:0};
     const c=S.candles,last=c[c.length-1];
     if(last&&last.time===b.time)Object.assign(last,b);else if(!last||b.time>last.time)c.push(b);
     S.lastTick=Date.now()/1000;S.feedState="live";setBadge();updateForming(b)}}};
- derivWS.onerror=()=>{if(!promoted){clearTimeout(deadline);derivFail()}};
+ derivWS.onerror=()=>failOnce("socket error");
  derivWS.onclose=()=>{if(S.feed==="deriv"&&promoted){S.feedState="fallback";setBadge();
    derivRetry=setTimeout(connectDerivFeed,5000)}}}
 function subscribeDerivTicks(ep){for(const k in MARKETS)
  derivSend({ticks:MARKETS[k][ep.key],subscribe:1});
  derivSend({ticks_history:MARKETS[S.market][ep.key],end:"latest",count:1,style:"candles",
   granularity:S.tf,subscribe:1})}
-function derivFail(){derivEndpoint++;S.feedState="fallback";setBadge();
- showStatus(`<b>Feed disconnected</b><div class="note">Couldn't reach Deriv's live stream from this browser. `+
-  `No fake data is shown. Retrying automatically…</div><button onclick="connectDerivFeed()">Retry now</button>`);
+function derivFail(err){derivEndpoint++;S.feedState="fallback";setBadge();
+ showStatus(`<b>Feed disconnected</b><div class="note">Couldn't reach Deriv's live stream from this browser`+
+  (err?` (${err})`:"")+`. No fake data is shown. Retrying automatically…</div><button onclick="connectDerivFeed()">Retry now</button>`);
  clearTimeout(derivRetry);derivRetry=setTimeout(connectDerivFeed,15000)}
 
 /* ============ OANDA feed (data only, token session-only) ============ */
