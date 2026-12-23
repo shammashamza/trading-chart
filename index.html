@@ -18,7 +18,7 @@ button{background:none;border:0;cursor:pointer}
 .mono{font-family:var(--mono)}
 .up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}
 /* header */
-header{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--border);min-width:0;overflow-x:auto;scrollbar-width:none}
+header{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--border);min-width:0;overflow:visible}
 header::-webkit-scrollbar{display:none}
 .brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;color:#fff;letter-spacing:.2px;margin-right:4px;white-space:nowrap}
 .brand i{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,#16c784,#0e8f61);display:grid;place-items:center;font-style:normal;font-size:12px;color:#04140d}
@@ -177,19 +177,120 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
 .dv-confirm.real{border-color:#ea3943;background:#ea394318}
 #derivBtn.live{color:#fff;background:#ea3943;font-weight:800}
 #derivBtn.demo{color:var(--up);font-weight:800}
-@media (max-width:900px){
-  body{grid-template-rows:42px minmax(0,1fr) auto}
-  main{grid-template-columns:40px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-  .side{grid-column:1/-1;border-left:0;border-top:1px solid var(--border);max-height:46dvh}
-  .rail button{width:30px}
-  footer{max-height:34dvh}
+
+/* ===== responsive: all devices ===== */
+html,body{max-width:100%;overflow-x:hidden}
+body{height:100svh;height:100dvh;font-size:clamp(12px,.35vw + 11px,14px);
+  padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+header{padding-top:env(safe-area-inset-top)}
+footer{padding-bottom:env(safe-area-inset-bottom)}
+.panel-btn{display:none}
+.menu{max-width:min(92vw,340px);max-height:calc(100dvh - 120px);overflow-y:auto}
+.pane{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.dv-overlay{padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.toasts{top:calc(50px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));max-width:calc(100vw - 24px)}
+.toast{min-width:min(220px,calc(100vw - 24px))}
+@media (pointer:coarse){
+  .tfs button,.hbtn,.sym-btn,.tabs button,.seg button,.presets button,.act,.dv-btn{min-height:40px}
+  .rail button{width:40px;height:40px}
+  .field button{width:40px;height:40px}
+  .menu .row,.ind-menu label{min-height:40px}
+  .watch .r{min-height:44px}
+}
+/* tablet 768-1024 */
+@media (min-width:768px) and (max-width:1024px){
+  body{grid-template-rows:auto minmax(0,1fr) clamp(140px,24dvh,210px)}
+  main{grid-template-columns:44px minmax(0,1fr) clamp(240px,30vw,290px)}
+  header{flex-wrap:wrap;overflow-x:visible;row-gap:2px;padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}
+  .build-stamp,.eq{display:none}
   .acct{display:none}
 }
+/* desktop >=1025 */
+@media (min-width:1025px){
+  main{grid-template-columns:48px minmax(0,1fr) clamp(290px,22vw,340px)}
+  body{grid-template-rows:46px minmax(0,1fr) clamp(150px,26dvh,240px)}
+}
+/* ultrawide >=1920 */
+@media (min-width:1920px){
+  main{grid-template-columns:52px minmax(0,1fr) 380px}
+  body{font-size:14px;grid-template-rows:50px minmax(0,1fr) 260px}
+  .rail button{width:42px;height:40px}
+}
+/* phone <=767: single view, chart first, panels as collapsible bottom sheet */
+@media (max-width:767px){
+  body{grid-template-rows:auto minmax(0,1fr) clamp(96px,20dvh,170px)}
+  header{flex-wrap:wrap;overflow-x:visible;gap:4px 6px;padding:calc(4px + env(safe-area-inset-top)) 8px 6px}
+  .brand-name,.build-stamp,.hide-phone,.pill.bid,.pill.ask,.sep,.spacer,.eq{display:none}
+  .brand{margin-right:0}
+  .sym-btn{padding:6px 6px;gap:4px}
+  #symLast{font-size:12px}
+  .panel-btn{display:block}
+  .hbtn{padding:6px 7px}
+  #derivBtn{font-weight:700}
+  .mode{max-width:92px;overflow:hidden;text-overflow:ellipsis}
+  .mode{order:4;margin-left:auto}
+  .tfs{order:5;flex:1 1 100%;display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+  .ind-wrap{order:6;flex:1}.ind-wrap .hbtn{width:100%}
+  #replayBtn{order:7;flex:1}#panelBtn{order:8;flex:1}#derivBtn{order:9;flex:1.4}
+  .tfs button{padding:6px 0;text-align:center;min-height:40px}
+  main{grid-template-columns:44px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .side{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:64dvh;border-left:0;border-top:1px solid var(--border);
+    border-radius:14px 14px 0 0;box-shadow:0 -14px 40px #000c;padding-bottom:env(safe-area-inset-bottom);
+    transform:translateY(105%);transition:transform .25s ease;visibility:hidden}
+  body.panel-open .side{transform:none;visibility:visible}
+  .side .pane{max-height:calc(64dvh - 44px)}
+  footer{max-height:24dvh}
+  .acct{display:none}
+  .ftop .tabs button{padding:9px 9px;min-height:40px}
+  .float-tools{right:8px;max-width:calc(100% - 16px);overflow-x:auto}
+  .replay-bar{max-width:calc(100% - 12px);overflow-x:auto;bottom:30px}
+  .hint{max-width:calc(100% - 16px);text-align:center}
+  .maker{left:8px;right:8px;bottom:30px;max-width:none}
+  .ind-menu{left:auto;right:0}
+}
+/* small phone <=400 */
+@media (max-width:400px){
+  header{gap:3px 4px;padding-left:6px;padding-right:6px}
+  .sym-btn{font-size:12px;padding:6px 4px}
+  #symChg{display:none}
+  .mode{max-width:64px}
+  #derivBtn{padding:6px 5px;font-size:12px}
+  main{grid-template-columns:42px minmax(0,1fr)}
+  .two{grid-template-columns:1fr 1fr;gap:6px}
+  .seg button{font-size:10px}
+}
+/* landscape phone: fullscreen chart, compact single-row header, panels overlay */
+@media (max-height:520px) and (orientation:landscape){
+  body{grid-template-rows:auto minmax(0,1fr) 0}
+  footer{display:none}
+  header{flex-wrap:nowrap;overflow-x:visible;gap:4px;padding:calc(2px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 2px max(8px,env(safe-area-inset-left))}
+  .brand-name,.build-stamp,.hide-phone,.pill.bid,.pill.ask,.sep,.spacer,.eq,#symChg{display:none}
+  .panel-btn{display:block}
+  .sym-btn,.hbtn{padding:4px 6px;min-height:40px}
+  .tfs{order:0;flex:0 1 auto;display:flex;gap:1px}
+  .tfs button{padding:4px 6px;min-height:40px}
+  .mode{max-width:110px;overflow:hidden;text-overflow:ellipsis}
+  main{grid-template-columns:44px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .side{position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(340px,86vw);max-height:none;border-radius:0;
+    box-shadow:-14px 0 40px #000c;padding-right:env(safe-area-inset-right);
+    transform:translateX(105%);transition:transform .25s ease;visibility:hidden}
+  body.panel-open .side{transform:none;visibility:visible}
+  .side .pane{max-height:none}
+  .rail{padding:2px 0}
+  .replay-bar{bottom:28px}
+}
+@media (max-height:520px) and (orientation:landscape) and (max-width:860px){
+  #symLast{display:none}
+  .mode{max-width:64px}
+  .tfs button{padding:4px 4px}
+  #derivBtn{font-size:12px;padding:4px}
+}
+
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><i>🦉</i>SMS Chart <span class="muted" style="font-weight:600">SMS Chart · 23 Dec 2026</span></div>
+  <div class="brand"><i>🦉</i><span class="brand-name">SMS Chart</span> <span class="muted build-stamp" style="font-weight:600">SMS Chart · 23 Dec 2026</span></div>
   <div class="sym">
     <button class="sym-btn" id="symBtn"><span id="symName">XAUUSD</span><span class="mono" id="symLast">—</span><span class="pill" id="symChg">0.00%</span>▾</button>
     <div class="menu" id="symMenu"></div>
@@ -198,12 +299,13 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
   <div class="sep"></div>
   <div class="tfs" id="tfs"></div>
   <div class="sep"></div>
-  <div class="sym">
-    <button class="hbtn" id="indBtn">ƒx Indicators ▾</button>
+  <div class="sym ind-wrap">
+    <button class="hbtn" id="indBtn" aria-label="Indicators">ƒx<span class="hide-phone"> Indicators</span> ▾</button>
     <div class="menu ind-menu" id="indMenu"></div>
   </div>
-  <button class="hbtn" id="replayBtn" title="Bar replay">⟲ Replay</button>
+  <button class="hbtn" id="replayBtn" title="Bar replay" aria-label="Bar replay">⟲<span class="hide-phone"> Replay</span></button>
   <div class="spacer"></div>
+  <button class="hbtn panel-btn" id="panelBtn" aria-label="Toggle order, depth and watchlist panel" aria-expanded="false">☰<span class="hide-phone"> Panels</span></button>
   <button class="hbtn" id="derivBtn" title="Manual Deriv trading: token stays in this browser session only">Connect Deriv</button><span class="mode" id="mode">CONNECTING</span>
   <span class="eq" id="hdrEq">Equity —</span>
 </header>
@@ -222,7 +324,7 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
       <button id="rpExit" title="Exit replay">✕</button>
     </div>
   </section>
-  <aside class="side">
+  <aside class="side" id="sidePanel">
     <div class="tabs" id="sideTabs">
       <button data-p="ticket" class="on">Order</button><button data-p="domPane">Depth*</button><button data-p="watch">Watchlist</button>
     </div>
@@ -1339,6 +1441,14 @@ function resize() {
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
 }
 new ResizeObserver(resize).observe($('chartWrap'));
+let resizeT; const queueResize = () => { clearTimeout(resizeT); resizeT = setTimeout(resize, 60); setTimeout(resize, 380); };
+window.addEventListener('orientationchange', queueResize);
+window.addEventListener('resize', queueResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', queueResize);
+$('panelBtn').onclick = () => { const open = document.body.classList.toggle('panel-open');
+  $('panelBtn').setAttribute('aria-expanded', open); queueResize(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.body.classList.remove('panel-open');
+  $('panelBtn').setAttribute('aria-expanded', 'false'); } });
 const bars = () => (S.data ? S.data.candles : []);
 const tfSec = () => OT.TF_SECS[S.tf];
 function panes() {
@@ -1791,7 +1901,7 @@ function renderReplay() {
 
 // ---------- order ticket ----------
 const sideTabs = (id, p) => { for (const b of $(id).children) b.classList.toggle('on', b.dataset.p === p); };
-function showSide(p) { sideTabs('sideTabs', p); for (const id of ['ticket', 'domPane', 'watch']) $(id).classList.toggle('on', id === p); }
+function showSide(p) { if (window.innerWidth <= 767 || (window.innerHeight <= 520 && window.innerWidth > window.innerHeight)) { document.body.classList.add('panel-open'); $('panelBtn').setAttribute('aria-expanded', 'true'); } sideTabs('sideTabs', p); for (const id of ['ticket', 'domPane', 'watch']) $(id).classList.toggle('on', id === p); }
 $('sideTabs').onclick = (e) => { const p = e.target.dataset.p; if (p) { showSide(p); if (p === 'domPane') loadDom(); if (p === 'watch') renderWatch(); } };
 $('tkBuy').onclick = () => { S.side = 'LONG'; renderTicket(); };
 $('tkSell').onclick = () => { S.side = 'SHORT'; renderTicket(); };
