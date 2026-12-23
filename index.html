@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="description" content="OpenTick: an open-source, self-hosted charting and paper-trading terminal written in Anthropic's Rattle. Built by @RitOnchain." />
+<meta name="description" content="SMS Chart — Gold, US100 and S&P 500 charting and paper-trading terminal with Deriv live feed." />
 <meta name="author" content="RitOnchain" />
 <meta name="twitter:creator" content="@RitOnchain" />
-<title>SMS Chart — OpenTick</title>
+<title>SMS Chart</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0c0e13">
 <style>
 :root{--bg:#0c0e13;--panel:#12151c;--panel2:#171b24;--border:#222836;--text:#d7dce5;--muted:#7d8698;--dim:#4b5366;--up:#16c784;--down:#ea3943;--accent:#16c784;--blue:#3b82f6;--orange:#f59e0b;--purple:#a78bfa;--grid:#161a22;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -189,7 +189,7 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
 </head>
 <body>
 <header>
-  <div class="brand"><i>🦉</i>SMS Chart <span class="muted" style="font-weight:600">OpenTick build 23 Dec 2026</span></div>
+  <div class="brand"><i>🦉</i>SMS Chart <span class="muted" style="font-weight:600">SMS Chart · 23 Dec 2026</span></div>
   <div class="sym">
     <button class="sym-btn" id="symBtn"><span id="symName">XAUUSD</span><span class="mono" id="symLast">—</span><span class="pill" id="symChg">0.00%</span>▾</button>
     <div class="menu" id="symMenu"></div>
@@ -206,7 +206,6 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
   <div class="spacer"></div>
   <button class="hbtn" id="derivBtn" title="Manual Deriv trading: token stays in this browser session only">Connect Deriv</button><span class="mode" id="mode">CONNECTING</span>
   <span class="eq" id="hdrEq">Equity —</span>
-  <a class="gh" href="https://github.com/RitOnchain/opentick" target="_blank" rel="noopener" title="Source on GitHub"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </header>
 <main>
   <nav class="rail" id="rail"></nav>
@@ -286,14 +285,14 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
   <div class="dv-card" id="derivCard"></div>
 </div>
 <div class="toasts" id="toasts"></div>
+<!-- MIT License: chart engine/UI based on OpenTick by RitOnchain (github.com/RitOnchain/opentick). Adapted: Deriv feed, XAUUSD/US100/SPX500. -->
 <script>
-/* Chart engine/UI based on OpenTick by RitOnchain (github.com/RitOnchain/opentick), MIT License. Adapted: Deriv feed, XAUUSD/US100/SPX500. */
 /*
- * OpenTick, built by @RitOnchain (https://x.com/RitOnchain).
+ * SMS Chart.
  *
  * The browser engine: a JavaScript port of the Rattle crates (series, indicators,
  * geometry, dom, engine, replay, adapters) and of the server's API. The terminal uses it
- * when no OpenTick server is reachable, which is how the GitHub Pages demo runs.
+ * when no chart server is reachable, which is how the GitHub Pages demo runs.
  * Money math uses BigInt where the Rattle engine uses i128, so balances match to the cent.
  */
 (function (root) {
@@ -1130,8 +1129,8 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
       if (this.ws) try { this.ws.close(); } catch (_) {} }
   }
 
-  // ---------- the remote backend: talks to the native OpenTick server ----------
-  // A server started with OPENTICK_TOKEN needs its token: open the page with ?token=...
+  // ---------- the remote backend: talks to the native chart server ----------
+  // A token-protected server: open the page with its token parameter
   const pageToken = () => { try { return new URLSearchParams(location.search).get('token') || ''; } catch (_) { return ''; } };
   class RemoteBackend {
     constructor(base = '', token = pageToken()) { this.kind = 'server'; this.base = base; this.token = token; }
@@ -1140,10 +1139,10 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
     async call(method, path, params = {}) {
       const qs = new URLSearchParams();
       for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
-      // X-OpenTick marks the request as coming from the OpenTick page: the server refuses
+      // X-SMSChart marks the request as coming from this page: the server refuses
       // POSTs without it, which a cross-site page cannot send without the server's consent.
-      const headers = { 'X-OpenTick': '1' };
-      if (this.token) headers['X-OpenTick-Token'] = this.token;
+      const headers = { 'X-SMSChart': '1' };
+      if (this.token) headers['X-SMSChart-Token'] = this.token;
       const res = await fetch(`${this.base}${path}${qs.toString() ? '?' + qs : ''}`, { method, headers });
       const body = await res.json();
       if (!res.ok || body.ok === false) throw new EngineError(body.error || `HTTP ${res.status}`);
@@ -1241,7 +1240,7 @@ S.be = await OT.connect();
 const live = S.be.source === 'deriv';
 $('mode').textContent = S.be.kind === 'server' ? (S.be.server === 'dev' ? 'LIVE · DEV SERVER' : 'LIVE · NATIVE SERVER') : live ? 'LIVE · DERIV' : 'DEMO · SIMULATED (Deriv unreachable)';
 $('mode').classList.toggle('live', S.be.kind === 'server' || live);
-$('mode').title = S.be.kind === 'server' ? 'Connected to the OpenTick binary'
+$('mode').title = S.be.kind === 'server' ? 'Connected to the chart server'
   : live ? "Live Deriv public feed: Gold, US100, S&P 500. Paper ticket is simulated; real manual orders only via Connect Deriv with confirmation."
   : 'Deriv could not be reached, so this tab is showing simulated prices. Do not place real orders from simulated prices.';
 S.instruments = await S.be.instruments();

@@ -1,6 +1,6 @@
 {
   "background_color": "#0c0e13",
-  "description": "OpenTick chart for Gold, US100 and S&P 500 with Deriv live feed, drawings, replay, paper trading and manual Deriv connect.",
+  "description": "SMS Chart for Gold, US100 and S&P 500 with Deriv live feed, drawings, replay, paper trading and manual Deriv connect.",
   "display": "standalone",
   "icons": [
     {

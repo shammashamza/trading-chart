@@ -1,8 +1,8 @@
-/* SMS Chart (OpenTick build) service worker.
+/* SMS Chart service worker.
    index.html / navigations: network-first (updates arrive immediately,
    cache only as offline fallback).
    Other same-origin assets: stale-while-revalidate. */
-const CACHE = "tc-opentick-v3-20261223";
+const CACHE = "tc-smschart-v4-20261223";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
