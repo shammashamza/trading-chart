@@ -1,15 +1,13 @@
-/* Trading Chart service worker.
+/* SMS Chart (OpenTick build) service worker.
    index.html / navigations: network-first (updates arrive immediately,
    cache only as offline fallback).
-   CDN chart library: cache-first (versioned URL, immutable).
    Other same-origin assets: stale-while-revalidate. */
-const CACHE = "tc-shell-v2";
-const CDN_LIB = "https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
+const CACHE = "tc-opentick-v3-20261223";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.allSettled([c.add("./"), c.add("index.html"), c.add(CDN_LIB)]))
+      .then((c) => Promise.allSettled([c.add("./"), c.add("index.html"), c.add("manifest.json"), c.add("icon-192.png"), c.add("icon-512.png"), c.add("apple-touch-icon.png")]))
       .then(() => self.skipWaiting())
   );
 });
@@ -25,21 +23,6 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-
-  // Chart library: cache-first (immutable versioned URL)
-  if (e.request.url === CDN_LIB) {
-    e.respondWith(
-      caches.match(e.request).then((hit) =>
-        hit ||
-        fetch(e.request).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-          return res;
-        })
-      )
-    );
-    return;
-  }
 
   // Page / index: network-first so new versions show immediately
   if (e.request.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/")) {
